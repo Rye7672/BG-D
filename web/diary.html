@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <title>日记 · 2026</title>
+    <style>
+        :root{
+          --bg:#fbfbfc;
+          --fg:#1a1a1a;
+          --muted:#a8a8b0;
+          --line:#e8e8ec;
+          --blue:#6aa9dc;
+          --blue-soft:#eef5fc;
+        }
+
+        *{box-sizing:border-box;margin:0;padding:0}
+        html,body{height:100%}
+
+        body{
+          font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",
+                      "Hiragino Sans GB","Microsoft YaHei",sans-serif;
+          background:var(--bg);
+          color:var(--fg);
+          -webkit-font-smoothing:antialiased;
+          max-width:760px;
+          margin:0 auto;
+          padding:36px 22px 96px;
+          min-height:100%;
+        }
+
+        /* ---------- 顶部 ---------- */
+        header{
+          display:flex;
+          align-items:center;
+          gap:12px;
+          margin-bottom:30px;
+        }
+        .month{
+          flex:1;
+          text-align:center;
+          font-size:19px;
+          font-weight:500;
+          letter-spacing:.06em;
+        }
+        .nav{
+          width:36px;height:36px;
+          border-radius:50%;
+          border:1px solid var(--line);
+          background:#fff;
+          color:#555;
+          font-size:15px;
+          line-height:1;
+          cursor:pointer;
+          display:grid;place-items:center;
+          transition:background .18s,border-color .18s,color .18s,opacity .18s;
+          -webkit-tap-highlight-color:transparent;
+        }
+        .nav:hover:not(:disabled){background:var(--blue-soft);border-color:#d7e6f5;color:var(--fg)}
+        .nav:disabled{opacity:.26;cursor:default}
+
+        /* ---------- 星期 ---------- */
+        .weekdays{
+          display:grid;
+          grid-template-columns:repeat(7,1fr);
+          margin-bottom:10px;
+        }
+        .weekdays span{
+          text-align:center;
+          font-size:11px;
+          letter-spacing:.14em;
+          color:var(--muted);
+        }
+
+        /* ---------- 日历 ---------- */
+        .calendar{
+          display:grid;
+          grid-template-columns:repeat(7,1fr);
+          gap:8px;
+        }
+
+        .day{
+          position:relative;
+          aspect-ratio:1;
+          border-radius:12px;
+          border:1px solid var(--line);
+          background:#fff;
+          padding:8px 9px;
+          font-family:inherit;
+          font-size:12.5px;
+          font-variant-numeric:tabular-nums;
+          color:#c2c2c8;
+          cursor:pointer;
+          text-align:left;
+          transition:transform .16s ease,box-shadow .16s ease,
+                     background-color .3s ease,border-color .3s ease,color .3s ease;
+          -webkit-tap-highlight-color:transparent;
+        }
+        .day:hover{
+          transform:translateY(-2px);
+          box-shadow:0 8px 18px rgba(20,40,70,.09);
+          z-index:1;
+        }
+        .day:active{transform:translateY(0)}
+        .day.blank{visibility:hidden;pointer-events:none}
+
+        .day .num{display:block;line-height:1}
+
+        /* ---------- 新建按钮 ---------- */
+        .fab{
+          position:fixed;
+          right:24px;bottom:26px;
+          width:54px;height:54px;
+          border-radius:50%;
+          border:none;
+          background:var(--fg);
+          color:#fff;
+          font-size:24px;
+          font-weight:300;
+          line-height:1;
+          cursor:pointer;
+          display:grid;place-items:center;
+          box-shadow:0 10px 26px rgba(0,0,0,.18);
+          transition:transform .18s ease,background .18s ease;
+          z-index:20;
+          -webkit-tap-highlight-color:transparent;
+        }
+        .fab:hover{transform:translateY(-2px);background:#000}
+
+        .foot-note{
+          margin-top:30px;
+          text-align:center;
+          font-size:11.5px;
+          letter-spacing:.06em;
+          color:#c0c0c6;
+          line-height:1.9;
+        }
+
+        /* ---------- 全屏浮层 ---------- */
+        .overlay{
+          position:fixed;
+          inset:0;
+          background:#fff;
+          overflow-y:auto;
+          -webkit-overflow-scrolling:touch;
+          opacity:0;
+          pointer-events:none;
+          transition:opacity .26s ease;
+          z-index:50;
+        }
+        .overlay.show{opacity:1;pointer-events:auto}
+
+        .reader-inner,
+        .editor-inner{
+          width:100%;
+          max-width:680px;
+          margin:0 auto;
+          padding:20px 24px 90px;
+        }
+        .editor-inner{
+          display:flex;
+          flex-direction:column;
+          min-height:100%;
+          padding-bottom:30px;
+        }
+
+        .topbar{
+          display:flex;
+          align-items:flex-start;
+          justify-content:space-between;
+          gap:16px;
+          padding-bottom:16px;
+          border-bottom:1px solid var(--line);
+          margin-bottom:26px;
+        }
+        #reader .topbar{
+          position:sticky;
+          top:0;
+          z-index:5;
+          background:rgba(255,255,255,.94);
+          backdrop-filter:blur(10px);
+          -webkit-backdrop-filter:blur(10px);
+          margin-left:-24px;
+          margin-right:-24px;
+          padding:18px 24px 16px;
+        }
+
+        .date-label{
+          font-size:14px;
+          letter-spacing:.08em;
+          color:#3a3a3a;
+          line-height:1.5;
+        }
+        .meta{
+          font-size:11.5px;
+          color:var(--muted);
+          letter-spacing:.08em;
+          margin-top:4px;
+          min-height:14px;
+        }
+
+        .actions{
+          display:flex;
+          gap:8px;
+          flex-wrap:wrap;
+          justify-content:flex-end;
+          flex-shrink:0;
+        }
+
+        .btn{
+          font-family:inherit;
+          font-size:12.5px;
+          letter-spacing:.04em;
+          padding:7px 15px;
+          border-radius:999px;
+          border:1px solid var(--line);
+          background:#fff;
+          color:#4a4a4a;
+          cursor:pointer;
+          transition:background .16s,border-color .16s,color .16s;
+          -webkit-tap-highlight-color:transparent;
+        }
+        .btn:hover{background:var(--blue-soft);border-color:#d7e6f5;color:var(--fg)}
+        .btn.primary{background:var(--fg);border-color:var(--fg);color:#fff}
+        .btn.primary:hover{background:#000;border-color:#000}
+
+        /* ---------- 阅读内容 ---------- */
+        .entry-text{
+          white-space:pre-wrap;
+          word-break:break-word;
+          font-size:16px;
+          line-height:2;
+          letter-spacing:.01em;
+          color:#2b2b2b;
+        }
+        .entry-img{
+          display:block;
+          width:100%;
+          margin-top:18px;
+          border-radius:12px;
+          background:#f3f3f5;
+        }
+        .empty-hint{
+          color:var(--muted);
+          font-size:14px;
+          letter-spacing:.05em;
+        }
+
+        /* ---------- 编辑器 ---------- */
+        #editorText{
+          flex:1;
+          min-height:220px;
+          width:100%;
+          border:none;
+          outline:none;
+          resize:none;
+          background:transparent;
+          font-family:inherit;
+          font-size:16px;
+          line-height:2;
+          color:#2b2b2b;
+          margin-bottom:18px;
+        }
+        #editorText::placeholder{color:#c8c8ce}
+
+        .thumbs{
+          display:flex;
+          flex-wrap:wrap;
+          gap:10px;
+          margin-bottom:18px;
+        }
+        .thumb{
+          position:relative;
+          width:84px;height:84px;
+          border-radius:10px;
+          overflow:hidden;
+          background:#f2f2f4;
+        }
+        .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+        .thumb button{
+          position:absolute;
+          top:5px;right:5px;
+          width:20px;height:20px;
+          border:none;
+          border-radius:50%;
+          background:rgba(0,0,0,.55);
+          color:#fff;
+          font-size:12px;
+          line-height:1;
+          cursor:pointer;
+          display:grid;place-items:center;
+          padding:0;
+        }
+        .thumb button:hover{background:rgba(0,0,0,.8)}
+
+        .upload{
+          align-self:flex-start;
+          display:inline-flex;
+          align-items:center;
+          gap:6px;
+          padding:9px 18px;
+          border:1px dashed #d3d3d9;
+          border-radius:999px;
+          font-size:12.5px;
+          letter-spacing:.04em;
+          color:#8b8b93;
+          cursor:pointer;
+          transition:border-color .16s,color .16s,background .16s;
+          -webkit-tap-highlight-color:transparent;
+        }
+        .upload:hover{border-color:var(--blue);color:var(--blue);background:var(--blue-soft)}
+
+        /* ---------- 移动端 ---------- */
+        @media (max-width:480px){
+          body{padding:22px 14px 92px}
+          .calendar{gap:6px}
+          .day{padding:6px;border-radius:9px;font-size:11px}
+          .month{font-size:17px}
+          .reader-inner,.editor-inner{padding-left:18px;padding-right:18px}
+          #reader .topbar{margin-left:-18px;margin-right:-18px;padding-left:18px;padding-right:18px}
+          .btn{padding:6px 12px;font-size:12px}
+          .fab{right:18px;bottom:20px;width:50px;height:50px;font-size:22px}
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <button class="nav" id="prevMonth" aria-label="上个月">‹</button>
+    <h1 class="month" id="monthLabel"></h1>
+    <button class="nav" id="nextMonth" aria-label="下个月">›</button>
+</header>
+
+<div class="weekdays">
+    <span>日</span><span>一</span><span>二</span><span>三</span>
+    <span>四</span><span>五</span><span>六</span>
+</div>
+
+<div class="calendar" id="calendar"></div>
+
+<p class="foot-note">
+    2026.10 — 2026.12<br>
+    by 黑麦
+</p>
+
+<button class="fab" id="todayBtn" aria-label="写日记">＋</button>
+
+<!-- ===== 阅读浮层 ===== -->
+<section class="overlay" id="reader">
+    <div class="reader-inner">
+        <div class="topbar">
+            <div>
+                <div class="date-label" id="readerDate"></div>
+                <div class="meta" id="readerMeta"></div>
+            </div>
+            <div class="actions">
+                <button class="btn" id="editBtn">编辑</button>
+                <button class="btn" id="deleteBtn">删除</button>
+                <button class="btn" id="closeReader">关闭</button>
+            </div>
+        </div>
+        <div id="readerBody"></div>
+    </div>
+</section>
+
+<!-- ===== 编辑浮层 ===== -->
+<section class="overlay" id="editor">
+    <div class="editor-inner">
+        <div class="topbar">
+            <div class="date-label" id="editorDate"></div>
+            <div class="actions">
+                <button class="btn" id="cancelEdit">取消</button>
+                <button class="btn primary" id="saveEdit">保存</button>
+            </div>
+        </div>
+        <textarea id="editorText" placeholder="今天发生了什么…"></textarea>
+        <div class="thumbs" id="thumbs"></div>
+        <label class="upload">
+            <span>＋ 添加图片</span>
+            <input type="file" id="fileInput" accept="image/*" multiple hidden>
+        </label>
+    </div>
+</section>
+
+<script>
+    (function(){
+      'use strict';
+
+      /* ============================================================
+         1. 常量与状态
+         ============================================================ */
+      const DB_NAME    = 'diaryDB';
+      const DB_VERSION = 1;
+
+      // 日历范围：2026 年 10 月 ~ 2026 年 12 月（月份从 0 开始）
+      const MIN_Y = 2026, MIN_M = 9;
+      const MAX_Y = 2026, MAX_M = 11;
+
+      let db = null;
+      const metaMap = new Map();        // date -> { date, textLen, imgCount, updated }
+      let viewDate  = new Date(MIN_Y, MIN_M, 1);
+
+      let currentKey = null;            // 当前阅读/编辑的日期
+      let editItems  = [];              // [{ blob, url }] 编辑中的图片
+      let readerUrls = [];              // 阅读时生成的 objectURL，关闭时释放
+
+      const pad   = n => String(n).padStart(2, '0');
+      const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+      const $ = id => document.getElementById(id);
+
+      /* ============================================================
+         2. IndexedDB —— 数据持久化
+         ============================================================ */
+      function openDB(){
+        return new Promise((resolve, reject) => {
+          const req = indexedDB.open(DB_NAME, DB_VERSION);
+
+          req.onupgradeneeded = () => {
+            const d = req.result;
+            if(!d.objectStoreNames.contains('meta')) d.createObjectStore('meta', { keyPath: 'date' });
+            if(!d.objectStoreNames.contains('docs')) d.createObjectStore('docs', { keyPath: 'date' });
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror   = () => reject(req.error);
+        });
+      }
+
+      function getAllMeta(){
+        return new Promise((resolve, reject) => {
+          const r = db.transaction(['meta'], 'readonly').objectStore('meta').getAll();
+          r.onsuccess = () => resolve(r.result || []);
+          r.onerror   = () => reject(r.error);
+        });
+      }
+
+      function getDoc(date){
+        return new Promise((resolve, reject) => {
+          const r = db.transaction(['docs'], 'readonly').objectStore('docs').get(date);
+          r.onsuccess = () => resolve(r.result || null);
+          r.onerror   = () => reject(r.error);
+        });
+      }
+
+      // 同时写 meta（轻量）与 docs（含图片 Blob）
+      function saveDoc(record){
+        return new Promise((resolve, reject) => {
+          const t = db.transaction(['meta', 'docs'], 'readwrite');
+          t.objectStore('docs').put(record);
+          t.objectStore('meta').put({
+            date:     record.date,
+            textLen:  (record.text || '').length,
+            imgCount: (record.images || []).length,
+            updated:  Date.now()
+          });
+          t.oncomplete = () => resolve();
+          t.onerror    = () => reject(t.error);
+        });
+      }
+
+      function deleteDoc(date){
+        return new Promise((resolve, reject) => {
+          const t = db.transaction(['meta', 'docs'], 'readwrite');
+          t.objectStore('docs').delete(date);
+          t.objectStore('meta').delete(date);
+          t.oncomplete = () => resolve();
+          t.onerror    = () => reject(t.error);
+        });
+      }
+
+      /* ============================================================
+         3. 工具函数
+         ============================================================ */
+      function inRangeIndex(y, m){
+        const idx = y * 12 + m;
+        return idx >= MIN_Y * 12 + MIN_M && idx <= MAX_Y * 12 + MAX_M;
+      }
+
+      function formatDate(key){
+        const [y, m, d] = key.split('-').map(Number);
+        const week = ['周日','周一','周二','周三','周四','周五','周六'][
+          new Date(y, m - 1, d).getDay()
+        ];
+        return `${y}年${m}月${d}日 · ${week}`;
+      }
+
+      // 字数 + 图片权重 → 颜色
+      function depthColor(len){
+        const t = Math.min(len / 360, 1);
+        const L = 90 - 42 * t;              // 90% → 48%
+        const H = 207;                       // 淡蓝色相
+        return {
+          bg:     `hsl(${H}, 70%, ${L}%)`,
+          border: `hsl(${H}, 55%, ${Math.max(L - 7, 30)}%)`,
+          text:   L < 68 ? '#ffffff' : '#22384f'
+        };
+      }
+
+      function measure(meta){
+        return (meta.textLen || 0) + (meta.imgCount || 0) * 120;
+      }
+
+      /* ============================================================
+         4. 渲染日历
+         ============================================================ */
+      function renderCalendar(){
+        const y = viewDate.getFullYear();
+        const m = viewDate.getMonth();
+
+        $('monthLabel').textContent = `${y}年${m + 1}月`;
+        $('prevMonth').disabled = !inRangeIndex(y, m - 1);
+        $('nextMonth').disabled = !inRangeIndex(y, m + 1);
+
+        const grid = $('calendar');
+        grid.innerHTML = '';
+
+        const firstDow  = new Date(y, m, 1).getDay();       // 0 = 周日
+        const daysInMon = new Date(y, m + 1, 0).getDate();
+
+        // 月初空位
+        for(let i = 0; i < firstDow; i++){
+          const blank = document.createElement('div');
+          blank.className = 'day blank';
+          grid.appendChild(blank);
+        }
+
+        for(let d = 1; d <= daysInMon; d++){
+          const key  = `${y}-${pad(m + 1)}-${pad(d)}`;
+          const meta = metaMap.get(key);
+
+          const cell = document.createElement('button');
+          cell.type = 'button';
+          cell.className = 'day';
+          cell.dataset.key = key;
+
+          const num = document.createElement('span');
+          num.className = 'num';
+          num.textContent = d;
+          cell.appendChild(num);
+
+          if(meta){
+            const c = depthColor(measure(meta));
+            cell.style.background  = c.bg;
+            cell.style.borderColor = c.border;
+            cell.style.fontWeight  = '500';
+            num.style.color = c.text;
+          }
+
+          cell.addEventListener('click', () => {
+            if(metaMap.has(key)) openReader(key);
+            else openEditor(key);
+          });
+
+          grid.appendChild(cell);
+        }
+      }
+
+      /* ============================================================
+         5. 阅读
+         ============================================================ */
+      function revokeReaderUrls(){
+        readerUrls.forEach(u => URL.revokeObjectURL(u));
+        readerUrls = [];
+      }
+
+      async function openReader(key){
+        const doc = await getDoc(key);
+        if(!doc) return;
+
+        currentKey = key;
+
+        $('readerDate').textContent = formatDate(key);
+
+        const len      = (doc.text || '').length;
+        const imgCount = (doc.images || []).length;
+        $('readerMeta').textContent =
+          (len ? `${len} 字` : '') +
+          (imgCount ? `${len ? ' · ' : ''}${imgCount} 张图片` : '');
+
+        const body = $('readerBody');
+        body.innerHTML = '';
+        revokeReaderUrls();
+
+        if(doc.text && doc.text.trim()){
+          const p = document.createElement('p');
+          p.className = 'entry-text';
+          p.textContent = doc.text;          // textContent 防注入
+          body.appendChild(p);
+        }
+
+        (doc.images || []).forEach(blob => {
+          const url = URL.createObjectURL(blob);
+          readerUrls.push(url);
+
+          const img = document.createElement('img');
+          img.className = 'entry-img';
+          img.src = url;
+          img.loading = 'lazy';
+          img.alt = '';
+          body.appendChild(img);
+        });
+
+        if(!body.children.length){
+          const p = document.createElement('p');
+          p.className = 'empty-hint';
+          p.textContent = '（这一天空着）';
+          body.appendChild(p);
+        }
+
+        $('reader').classList.add('show');
+      }
+
+      function closeReader(){
+        $('reader').classList.remove('show');
+        revokeReaderUrls();
+      }
+
+      /* ============================================================
+         6. 编辑
+         ============================================================ */
+      function clearEditItems(){
+        editItems.forEach(i => URL.revokeObjectURL(i.url));
+        editItems = [];
+      }
+
+      function renderThumbs(){
+        const box = $('thumbs');
+        box.innerHTML = '';
+
+        editItems.forEach((item, i) => {
+          const wrap = document.createElement('div');
+          wrap.className = 'thumb';
+
+          const img = document.createElement('img');
+          img.src = item.url;
+          img.alt = '';
+
+          const del = document.createElement('button');
+          del.type = 'button';
+          del.textContent = '×';
+          del.title = '移除';
+          del.addEventListener('click', () => {
+            URL.revokeObjectURL(item.url);
+            editItems.splice(i, 1);
+            renderThumbs();
+          });
+
+          wrap.appendChild(img);
+          wrap.appendChild(del);
+          box.appendChild(wrap);
+        });
+      }
+
+      async function openEditor(key){
+        currentKey = key;
+
+        $('editorDate').textContent = formatDate(key);
+
+        const doc = await getDoc(key);
+        $('editorText').value = (doc && doc.text) || '';
+
+        clearEditItems();
+        editItems = (doc && doc.images ? doc.images : []).map(blob => ({
+          blob,
+          url: URL.createObjectURL(blob)
+        }));
+        renderThumbs();
+
+        $('editor').classList.add('show');
+
+        setTimeout(() => {
+          const ta = $('editorText');
+          ta.focus();
+          ta.setSelectionRange(ta.value.length, ta.value.length);
+        }, 150);
+      }
+
+      function closeEditor(){
+        $('editor').classList.remove('show');
+        clearEditItems();
+      }
+
+      /* ============================================================
+         7. 保存 / 删除
+         ============================================================ */
+      async function saveEntry(){
+        const key   = currentKey;
+        const text  = $('editorText').value.trim();
+        const blobs = editItems.map(i => i.blob);
+
+        try{
+          if(!text && blobs.length === 0){
+            await deleteDoc(key);
+            metaMap.delete(key);
+          }else{
+            const now = Date.now();
+            await saveDoc({ date: key, text, images: blobs, updated: now });
+            metaMap.set(key, {
+              date: key,
+              textLen: text.length,
+              imgCount: blobs.length,
+              updated: now
+            });
+          }
+        }catch(e){
+          console.error(e);
+          alert('保存失败了，请再试一次。');
+          return;
+        }
+
+        closeEditor();
+        renderCalendar();
+      }
+
+      async function removeEntry(){
+        if(!currentKey || !metaMap.has(currentKey)) return;
+        if(!confirm('确定要删除这一天的日记吗？')) return;
+
+        try{
+          await deleteDoc(currentKey);
+          metaMap.delete(currentKey);
+        }catch(e){
+          console.error(e);
+          alert('删除失败了，请再试一次。');
+          return;
+        }
+
+        closeReader();
+        renderCalendar();
+      }
+
+      /* ============================================================
+         8. 图片压缩（返回 Blob）
+         ============================================================ */
+      function compressImage(file, maxSide = 1400, quality = 0.82){
+        return new Promise((resolve, reject) => {
+          if(!file.type.startsWith('image/')){
+            reject(new Error('不是图片'));
+            return;
+          }
+
+          const url = URL.createObjectURL(file);
+          const img = new Image();
+
+          img.onerror = () => {
+            URL.revokeObjectURL(url);
+            reject(new Error('图片解析失败'));
+          };
+
+          img.onload = () => {
+            let w = img.naturalWidth || img.width;
+            let h = img.naturalHeight || img.height;
+            const scale = Math.min(1, maxSide / Math.max(w, h));
+            w = Math.max(1, Math.round(w * scale));
+            h = Math.max(1, Math.round(h * scale));
+
+            const canvas = document.createElement('canvas');
+            canvas.width  = w;
+            canvas.height = h;
+
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+
+            URL.revokeObjectURL(url);
+
+            canvas.toBlob(blob => {
+              if(blob) resolve(blob);
+              else reject(new Error('图片编码失败'));
+            }, 'image/jpeg', quality);
+          };
+
+          img.src = url;
+        });
+      }
+
+      /* ============================================================
+         9. 事件绑定
+         ============================================================ */
+      $('prevMonth').addEventListener('click', () => {
+        if(!inRangeIndex(viewDate.getFullYear(), viewDate.getMonth() - 1)) return;
+        viewDate.setMonth(viewDate.getMonth() - 1);
+        renderCalendar();
+      });
+
+      $('nextMonth').addEventListener('click', () => {
+        if(!inRangeIndex(viewDate.getFullYear(), viewDate.getMonth() + 1)) return;
+        viewDate.setMonth(viewDate.getMonth() + 1);
+        renderCalendar();
+      });
+
+      // ＋ ：今天在范围内就去今天，否则去当前月份 1 号
+      $('todayBtn').addEventListener('click', () => {
+        const t = new Date();
+        let key;
+
+        if(inRangeIndex(t.getFullYear(), t.getMonth())){
+          key = keyOf(t);
+          viewDate = new Date(t.getFullYear(), t.getMonth(), 1);
+        }else{
+          const y = viewDate.getFullYear();
+          const m = viewDate.getMonth();
+          key = `${y}-${pad(m + 1)}-01`;
+        }
+
+        renderCalendar();
+        if(metaMap.has(key)) openReader(key);
+        else openEditor(key);
+      });
+
+      $('closeReader').addEventListener('click', closeReader);
+
+      $('editBtn').addEventListener('click', () => {
+        const key = currentKey;
+        closeReader();
+        openEditor(key);
+      });
+
+      $('deleteBtn').addEventListener('click', removeEntry);
+
+      $('cancelEdit').addEventListener('click', closeEditor);
+      $('saveEdit').addEventListener('click', saveEntry);
+
+      // 选图片
+      $('fileInput').addEventListener('change', async (ev) => {
+        const files = Array.from(ev.target.files || []);
+        ev.target.value = '';
+
+        for(const f of files){
+          if(editItems.length >= 9){
+            alert('一篇日记最多放 9 张图片');
+            break;
+          }
+          try{
+            const blob = await compressImage(f);
+            editItems.push({ blob, url: URL.createObjectURL(blob) });
+            renderThumbs();
+          }catch(err){
+            console.warn(err);
+          }
+        }
+      });
+
+      // 快捷键
+      document.addEventListener('keydown', (e) => {
+        if(e.key === 'Escape'){
+          if($('reader').classList.contains('show')) closeReader();
+          if($('editor').classList.contains('show')) closeEditor();
+        }
+        if($('editor').classList.contains('show') &&
+           (e.metaKey || e.ctrlKey) && e.key === 'Enter'){
+          e.preventDefault();
+          saveEntry();
+        }
+      });
+
+      // 页面关闭前释放 objectURL
+      window.addEventListener('beforeunload', () => {
+        revokeReaderUrls();
+        editItems.forEach(i => URL.revokeObjectURL(i.url));
+      });
+
+      /* ============================================================
+         10. 启动
+         ============================================================ */
+      (async function init(){
+        try{
+          db = await openDB();
+          const metas = await getAllMeta();
+          metas.forEach(m => metaMap.set(m.date, m));
+        }catch(e){
+          console.error(e);
+          alert('当前浏览器无法启用本地数据库，日记将无法保存。');
+        }
+        renderCalendar();
+      })();
+
+    })();
+</script>
+</body>
+</html>
