@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <title>登录 · 日记 2026</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        :root{--bg:#fbfbfc;--fg:#1a1a1a;--muted:#a8a8b0;--line:#e8e8ec;--blue:#6aa9dc;--blue-soft:#eef5fc}
+        *{box-sizing:border-box;margin:0;padding:0}
+        html,body{height:100%}
+        body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--fg);-webkit-font-smoothing:antialiased;display:flex;align-items:center;justify-content:center;min-height:100%;padding:24px}
+        .auth-card{width:100%;max-width:320px;display:flex;flex-direction:column}
+        .auth-title{font-size:22px;font-weight:500;letter-spacing:.14em;text-align:center;margin-bottom:8px}
+        .auth-sub{font-size:11.5px;color:var(--muted);letter-spacing:.08em;text-align:center;line-height:1.8;margin-bottom:26px}
+        .auth-input{width:100%;font-family:inherit;font-size:14px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#fff;outline:none;color:var(--fg);margin-bottom:10px;transition:border-color .16s}
+        .auth-input:focus{border-color:var(--blue)}
+        .auth-input::placeholder{color:#c0c0c6}
+        .auth-error{font-size:12px;color:#c0564f;min-height:34px;line-height:1.6;letter-spacing:.02em;padding-top:2px}
+        .auth-actions{display:flex;gap:10px;margin-top:4px}
+        .btn{font-family:inherit;font-size:13px;letter-spacing:.04em;padding:11px 0;border-radius:999px;border:1px solid var(--line);background:#fff;color:#4a4a4a;cursor:pointer;flex:1;transition:background .16s,border-color .16s,color .16s;-webkit-tap-highlight-color:transparent}
+        .btn:hover{background:var(--blue-soft);border-color:#d7e6f5;color:var(--fg)}
+        .btn.primary{background:var(--fg);border-color:var(--fg);color:#fff}
+        .btn.primary:hover{background:#000;border-color:#000}
+        .btn:disabled{opacity:.5;cursor:default}
+    </style>
+</head>
+<body>
+
+<div class="auth-card">
+    <div class="auth-title">日记</div>
+    <div class="auth-sub">一个账号 · 所有设备同一份</div>
+    <input class="auth-input" id="authAccount" placeholder="账号" autocomplete="username" autocapitalize="off" spellcheck="false">
+    <input class="auth-input" id="authPassword" type="password" placeholder="密码（至少 6 位）" autocomplete="current-password">
+    <div class="auth-error" id="authError"></div>
+    <div class="auth-actions">
+        <button class="btn primary" id="authLogin">登录</button>
+        <button class="btn" id="authRegister">注册</button>
+    </div>
+</div>
+
+<script>
+    (function(){
+      'use strict';
+
+      // ★ 关键：客户端在 IIFE 内部创建，和单独文件时完全一样
+      const supabase = window.supabase.createClient(
+        'https://dhtmsamvoqzqzsbppwrb.supabase.co',
+        'sb_publishable_xQFnmo3V31lamTsl7JA1eA_g02rNALs'
+      );
+
+      const $ = id => document.getElementById(id);
+
+      function accountToEmail(account){
+        const safe = encodeURIComponent(account.trim()).replace(/%/g, '_');
+        return `u_${safe}@diary.local`;
+      }
+
+      function setError(msg){ $('authError').textContent = msg || ''; }
+      function clearError(){ setError(''); }
+      function busy(b){ $('authLogin').disabled = b; $('authRegister').disabled = b; }
+
+      (async () => {
+        try{
+          const { data: { session } } = await supabase.auth.getSession();
+          if(session) location.replace('diary.html');
+        }catch(e){}
+      })();
+
+      async function login(){
+        clearError();
+        const account  = $('authAccount').value.trim();
+        const password = $('authPassword').value;
+        if(!account){ setError('请输入账号'); return; }
+        if(!password || password.length < 6){ setError('密码至少 6 位'); return; }
+
+        busy(true);
+        const { error } = await supabase.auth.signInWithPassword({
+          email: accountToEmail(account), password
+        });
+        busy(false);
+
+        if(error){
+          setError(/Invalid login credentials/i.test(error.message) ? '账号或密码不正确' : error.message);
+          return;
+        }
+        location.replace('diary.html');
+      }
+
+      async function register(){
+        clearError();
+        const account  = $('authAccount').value.trim();
+        const password = $('authPassword').value;
+        if(!account){ setError('请输入账号'); return; }
+        if(!password || password.length < 6){ setError('密码至少 6 位'); return; }
+
+        busy(true);
+        const { data, error } = await supabase.auth.signUp({
+          email: accountToEmail(account), password
+        });
+        busy(false);
+
+        if(error){
+          setError(/already|exists|registered/i.test(error.message) ? '该账号已被注册，请直接登录' : error.message);
+          return;
+        }
+        if(data.session) location.replace('diary.html');
+        else setError('注册成功，但项目开启了邮箱确认。请在 Supabase 控制台关闭 Confirm email 后再登录。');
+      }
+
+      $('authLogin').addEventListener('click', login);
+      $('authRegister').addEventListener('click', register);
+      $('authPassword').addEventListener('keydown', e => { if(e.key === 'Enter') login(); });
+      $('authAccount').addEventListener('keydown', e => { if(e.key === 'Enter') $('authPassword').focus(); });
+    })();
+</script>
+</body>
+</html>
