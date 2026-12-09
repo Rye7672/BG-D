@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <title>丢失的信</title>
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+    <style>
+        :root{--bg:#fbfbfc;--fg:#1a1a1a;--muted:#a8a8b0;--line:#e8e8ec;--blue:#6aa9dc;--blue-soft:#eef5fc;--red:#c0564f;--corner:#b3d4ee}
+        *{box-sizing:border-box;margin:0;padding:0}
+        html,body{height:100%}
+        body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--fg);-webkit-font-smoothing:antialiased;display:flex;align-items:center;justify-content:center;min-height:100%;padding:24px}
+
+        .gate-card{width:100%;max-width:320px;display:flex;flex-direction:column}
+        .gate-title{font-size:22px;font-weight:500;letter-spacing:.14em;text-align:center;margin-bottom:10px}
+
+        /* ---------- 副标题组 ---------- */
+        .gate-subs{display:flex;flex-direction:column;gap:5px;margin-bottom:20px}
+        .gate-subs p{font-size:11.5px;color:var(--muted);letter-spacing:.08em;text-align:center;line-height:1.75}
+
+        /* ---------- 扫描框 ---------- */
+        .scan-box{position:relative;width:100%;aspect-ratio:1/1;border-radius:16px;border:1px solid var(--line);background:#fff;overflow:hidden;display:grid;place-items:center;cursor:pointer;transition:border-color .18s ease,background .18s ease;-webkit-tap-highlight-color:transparent}
+        .scan-box:hover{border-color:#d7e6f5;background:var(--blue-soft)}
+        .scan-box:focus-visible{outline:none;border-color:var(--blue)}
+        .scan-box.live{cursor:default;border-color:var(--blue)}
+        .scan-box.ok{border-color:var(--blue);background:var(--blue-soft)}
+        .scan-box.err{border-color:var(--red)}
+
+        .scan-box video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;background:#000}
+        .scan-box.live video{display:block}
+        .scan-box canvas{display:none}
+
+        /* ---------- 四角：淡淡的 emoji ---------- */
+        .corner{position:absolute;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:16px;line-height:1;opacity:.32;pointer-events:none;transition:opacity .3s ease;filter:grayscale(.15)}
+        .c-tl{top:10px;left:10px}
+        .c-tr{top:10px;right:10px}
+        .c-bl{bottom:10px;left:10px}
+        .c-br{bottom:10px;right:10px}
+        .scan-box.live .corner,
+        .scan-box.ok .corner{opacity:.62}
+
+        /* ---------- 正中：蓝色小十字 ---------- */
+        .scan-cross{position:absolute;left:50%;top:50%;width:18px;height:18px;transform:translate(-50%,-50%);pointer-events:none;transition:opacity .24s ease}
+        .scan-cross::before,.scan-cross::after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--blue);border-radius:2px}
+        .scan-cross::before{width:18px;height:2px}
+        .scan-cross::after{width:2px;height:18px}
+        .scan-box.live .scan-cross{opacity:0}
+
+        .scanline{position:absolute;left:14%;right:14%;top:50%;height:1.5px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--blue),transparent);opacity:0;pointer-events:none;transition:opacity .3s ease}
+        .scan-box.live .scanline{opacity:.9;animation:scanMove 2.4s ease-in-out infinite}
+        @keyframes scanMove{0%,100%{top:16%}50%{top:84%}}
+
+        /* ---------- 框内大圆勾 / 大圆叉 ---------- */
+        .result-mark{
+            position:absolute;inset:0;z-index:2;
+            display:flex;align-items:center;justify-content:center;
+            background:rgba(251,251,252,.72);
+            opacity:0;pointer-events:none;
+            transition:opacity .18s ease;
+        }
+        .result-mark.show{opacity:1}
+        .result-mark svg{width:92px;height:92px;display:block;overflow:visible}
+        #markOk{color:var(--blue)}
+        #markErr{color:var(--red)}
+
+        .result-mark svg circle,
+        .result-mark svg path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+        #markOk svg circle{stroke-dasharray:280;stroke-dashoffset:280}
+        #markOk svg path{stroke-dasharray:75;stroke-dashoffset:75}
+        #markErr svg circle{stroke-dasharray:280;stroke-dashoffset:280}
+        #markErr svg path{stroke-dasharray:100;stroke-dashoffset:100}
+
+        .result-mark.show svg circle{animation:drawStroke .42s ease forwards}
+        .result-mark.show svg path{animation:drawStroke .34s ease .3s forwards}
+        @keyframes drawStroke{to{stroke-dashoffset:0}}
+
+        /* ---------- 按钮 ---------- */
+        .scan-actions{display:flex;gap:10px;margin-top:14px;height:46px;align-items:stretch}
+        .btn{font-family:inherit;font-size:13px;letter-spacing:.04em;border-radius:999px;border:1px solid var(--line);background:#fff;color:#4a4a4a;cursor:pointer;transition:background .16s,border-color .16s,color .16s;-webkit-tap-highlight-color:transparent;display:flex;align-items:center;justify-content:center}
+        .btn:hover{background:var(--blue-soft);border-color:#d7e6f5;color:var(--fg)}
+
+        /* 主按钮：扫描（占满剩余宽度） */
+        .btn.primary{flex:1;font-size:14px;background:var(--fg);border-color:var(--fg);color:#fff}
+        .btn.primary:hover{background:#000;border-color:#000}
+
+        /* 圆形图标按钮：导入 */
+        .btn.icon-btn{flex:0 0 auto;width:46px;border-radius:50%;padding:0}
+        .btn.icon-btn svg{width:20px;height:20px;display:block}
+
+        .gate-error{font-size:12px;color:var(--red);min-height:18px;line-height:1.6;letter-spacing:.02em;text-align:center;margin-top:16px;transition:color .16s}
+        .gate-error.ok{color:var(--blue)}
+
+        .gate-tip{font-size:11px;color:var(--muted);letter-spacing:.06em;text-align:center;line-height:1.7;margin-top:8px}
+
+        @media (max-width:480px){
+          body{padding:20px 18px}
+          .gate-card{max-width:300px}
+        }
+    </style>
+</head>
+<body>
+
+<div class="gate-card">
+    <h1 class="gate-title">寻找丢失的信</h1>
+
+    <div class="gate-subs">
+        <p>夸夸我们聪明宝宝！打开了这个网站～</p>
+        <p>恭喜呀～离找到你生日的信又近了一步呦>v<</p>
+    </div>
+
+    <div class="scan-box" id="scanBox" role="button" tabindex="0" aria-label="扫描">
+        <video id="scanVideo" playsinline muted autoplay></video>
+        <canvas id="scanCanvas"></canvas>
+
+        <div class="scan-cross" aria-hidden="true"></div>
+
+        <span class="corner c-tl" aria-hidden="true">🐧</span>
+        <span class="corner c-tr" aria-hidden="true">🐟</span>
+        <span class="corner c-bl" aria-hidden="true">💍</span>
+        <span class="corner c-br" aria-hidden="true">🐱</span>
+        <span class="scanline"></span>
+
+        <div class="result-mark" id="markOk" aria-hidden="true">
+            <svg viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="43" stroke="currentColor" stroke-width="4"/>
+                <path d="M30 51 L44 66 L71 36" stroke="currentColor" stroke-width="6.5"/>
+            </svg>
+        </div>
+        <div class="result-mark" id="markErr" aria-hidden="true">
+            <svg viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="43" stroke="currentColor" stroke-width="4"/>
+                <path d="M35 35 L65 65 M65 35 L35 65" stroke="currentColor" stroke-width="6.5"/>
+            </svg>
+        </div>
+    </div>
+
+    <div class="scan-actions">
+        <button class="btn primary" id="btnScan" type="button">扫描</button>
+        <button class="btn icon-btn" id="btnImage" type="button" aria-label="导入图片">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="16" rx="3"/>
+                <circle cx="8.5" cy="9.5" r="1.5"/>
+                <path d="M21 15l-5-5L7 19"/>
+            </svg>
+        </button>
+    </div>
+
+    <div class="gate-error" id="gateError"></div>
+
+    <p class="gate-tip">如果遇到困难请呼叫黑麦～</p>
+</div>
+
+<input type="file" id="fileInput" accept="image/*" hidden>
+
+<script>
+    (function(){
+      'use strict';
+
+      const SECRET = 'I LOVE U ~ (˘³˘) ~ And…Find its use.';   // ★ 唯一正确的钥匙
+
+      const $ = id => document.getElementById(id);
+
+      const video  = $('scanVideo');
+      const canvas = $('scanCanvas');
+      const ctx    = canvas.getContext('2d', { willReadFrequently: true });
+
+      let stream   = null;
+      let rafId    = null;
+      let running  = false;
+      let lastScan = 0;
+      let done     = false;
+      let failTimer = null;
+
+      /* ---------- 工具 ---------- */
+      const normalize = s => String(s == null ? '' : s).replace(/[\s\u200b\uFEFF]/g, '');
+
+      function setError(msg, ok){
+        const el = $('gateError');
+        el.textContent = msg || '';
+        el.classList.toggle('ok', !!ok);
+      }
+
+      function hasDecoder(){ return typeof jsQR === 'function'; }
+
+      /* ---------- 框内大图标 ---------- */
+      function showMark(el){
+        clearTimeout(failTimer);
+        void el.offsetWidth;          // 重置描边动画
+        el.classList.add('show');
+      }
+
+      function clearMarks(){
+        clearTimeout(failTimer);
+        $('markOk').classList.remove('show');
+        $('markErr').classList.remove('show');
+        $('scanBox').classList.remove('err');
+      }
+
+      /* 失败：框内红色大圆叉，1.6 秒后自动收起 */
+      function fail(){
+        if(done) return;
+        setError('');                 // 不再使用下方小字提示
+        const markErr = $('markErr');
+        if(markErr.classList.contains('show')) return;  // 正在显示中，避免反复重播
+
+        clearMarks();
+        $('scanBox').classList.add('err');
+        showMark(markErr);
+
+        failTimer = setTimeout(() => {
+          markErr.classList.remove('show');
+          $('scanBox').classList.remove('err');
+        }, 1600);
+      }
+
+      /* ---------- 判定 ---------- */
+      function checkText(text){
+        if(done) return;
+        if(normalize(text) === normalize(SECRET)) success();
+        else fail();
+      }
+
+      /* 成功：框内蓝色大圆勾，随后跳转 */
+      function success(){
+        if(done) return;
+        done = true;
+        stopCamera();
+        clearMarks();
+
+        const box = $('scanBox');
+        box.classList.remove('live');
+        box.classList.add('ok');
+        setError('');                 // 不显示下方小字
+
+        showMark($('markOk'));
+        setTimeout(() => location.replace('transition.html'), 1100);
+      }
+
+      /* ---------- 摄像头 ---------- */
+      async function startCamera(){
+        if(done) return;
+        if(running){ stopCamera(); return; }
+
+        if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+          setError('当前环境无法调用摄像头，请改用「导入」');
+          return;
+        }
+        if(!hasDecoder()){
+          setError('二维码组件加载失败，请刷新页面重试');
+          return;
+        }
+
+        clearMarks();
+        setError('');
+        try{
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' } },
+            audio: false
+          });
+        }catch(e){
+          const n = e && e.name;
+          if(n === 'NotAllowedError' || n === 'SecurityError'){
+            setError('没有拿到摄像头权限，可以改用「导入」');
+          }else if(n === 'NotFoundError' || n === 'OverconstrainedError'){
+            setError('没有找到可用的摄像头，可以改用「导入」');
+          }else{
+            setError('无法打开摄像头，可以改用「导入」');
+          }
+          return;
+        }
+
+        video.srcObject = stream;
+        try{ await video.play(); }catch(e){}
+
+        running  = true;
+        lastScan = 0;
+        $('scanBox').classList.add('live');
+        $('btnScan').textContent = '停止';
+        rafId = requestAnimationFrame(tick);
+      }
+
+      function stopCamera(){
+        running = false;
+        if(rafId){ cancelAnimationFrame(rafId); rafId = null; }
+        if(stream){
+          stream.getTracks().forEach(t => { try{ t.stop(); }catch(e){} });
+          stream = null;
+        }
+        try{ video.pause(); }catch(e){}
+        video.srcObject = null;
+        $('scanBox').classList.remove('live');
+        $('btnScan').textContent = '扫描';
+      }
+
+      function tick(ts){
+        if(!running) return;
+        if(ts - lastScan >= 160){
+          lastScan = ts;
+          scanVideoFrame();
+        }
+        rafId = requestAnimationFrame(tick);
+      }
+
+      function scanVideoFrame(){
+        if(!video.videoWidth || !video.videoHeight) return;
+        const vw = video.videoWidth, vh = video.videoHeight;
+        const scale = Math.min(1, 720 / Math.max(vw, vh));
+        canvas.width  = Math.max(1, Math.round(vw * scale));
+        canvas.height = Math.max(1, Math.round(vh * scale));
+        try{
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const img  = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const code = jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' });
+          if(code && code.data) checkText(code.data);
+        }catch(e){}
+      }
+
+      /* ---------- 图片识别 ---------- */
+      function decodeImageFile(file){
+        if(done) return;
+        if(!file || !/^image\//.test(file.type || '')){
+          fail();
+          return;
+        }
+        if(!hasDecoder()){
+          setError('二维码组件加载失败，请刷新页面重试');
+          return;
+        }
+
+        setError('');
+
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          const maxSide = 1600;
+          const scale = Math.min(1, maxSide / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+          canvas.width  = Math.max(1, Math.round((img.naturalWidth  || 1) * scale));
+          canvas.height = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
+
+          let code = null;
+          try{
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            code = jsQR(data.data, data.width, data.height, { inversionAttempts: 'attemptBoth' });
+          }catch(e){}
+
+          if(code && code.data) checkText(code.data);
+          else fail();
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          fail();
+        };
+        img.src = url;
+      }
+
+      /* ---------- 事件绑定 ---------- */
+      $('scanBox').addEventListener('click', () => {
+        if(running) stopCamera();
+        else startCamera();
+      });
+      $('scanBox').addEventListener('keydown', e => {
+        if(e.key === 'Enter' || e.key === ' '){
+          e.preventDefault();
+          if(running) stopCamera(); else startCamera();
+        }
+      });
+
+      $('btnScan').addEventListener('click', () => {
+        if(running) stopCamera(); else startCamera();
+      });
+
+      $('btnImage').addEventListener('click', () => {
+        stopCamera();
+        clearMarks();
+        $('fileInput').click();
+      });
+
+      $('fileInput').addEventListener('change', ev => {
+        const file = (ev.target.files || [])[0];
+        ev.target.value = '';
+        if(file) decodeImageFile(file);
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if(document.hidden) stopCamera();
+      });
+      window.addEventListener('pagehide', stopCamera);
+    })();
+</script>
+</body>
+</html>

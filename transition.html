@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <title>日记 · 开启</title>
+    <style>
+        :root{
+          --blue:#6aa9dc;
+        }
+        *{box-sizing:border-box;margin:0;padding:0}
+        html,body{height:100%}
+        body{
+          font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+          background:radial-gradient(circle at 50% 42%, #1b2937 0%, #0f1823 52%, #070b10 100%);
+          color:#dfeaf5;
+          -webkit-font-smoothing:antialiased;
+          overflow:hidden;
+        }
+
+        /* ---------- 场景 ---------- */
+        .scene{
+          position:fixed; inset:0;
+          display:flex; align-items:center; justify-content:center;
+          overflow:hidden;
+          transition:transform .9s cubic-bezier(.6,0,.4,1), opacity .8s ease;
+        }
+        body.opening .scene{
+          transform:perspective(1300px) rotateX(-14deg) scale(.94) translateY(-4%);
+          opacity:0;
+        }
+
+        /* ---------- 光晕 ---------- */
+        .glow{
+          position:absolute; left:50%; top:42%;
+          width:min(78vw,420px); aspect-ratio:1;
+          transform:translate(-50%,-50%);
+          border-radius:50%;
+          background:radial-gradient(circle, rgba(106,169,220,.32) 0%, rgba(106,169,220,0) 68%);
+          filter:blur(14px);
+          animation:glowPulse 4.5s ease-in-out infinite;
+          pointer-events:none;
+        }
+        .glow.alt{
+          width:min(52vw,260px);
+          background:radial-gradient(circle, rgba(160,205,240,.25) 0%, rgba(160,205,240,0) 70%);
+          animation-duration:3.4s;
+          animation-direction:alternate;
+        }
+        @keyframes glowPulse{
+          0%,100%{transform:translate(-50%,-50%) scale(1);opacity:.55}
+          50%{transform:translate(-50%,-50%) scale(1.14);opacity:.95}
+        }
+
+        /* ---------- 粒子 ---------- */
+        .particles{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+        .particle{
+          position:absolute;
+          border-radius:50%;
+          background:#a9d0ee;
+          opacity:0;
+          animation:floatUp linear infinite;
+        }
+        @keyframes floatUp{
+          0%{opacity:0;transform:translateY(20px) scale(.5)}
+          15%{opacity:.85}
+          70%{opacity:.4}
+          100%{opacity:0;transform:translateY(-140px) scale(1.1)}
+        }
+
+        /* ---------- 内容 ---------- */
+        .content{
+          position:relative;
+          display:flex;flex-direction:column;align-items:center;gap:18px;
+          transition:opacity .6s ease, transform .8s cubic-bezier(.55,0,.45,1);
+          will-change:transform,opacity;
+        }
+        body.opening .content{
+          opacity:0;
+          transform:scale(.94);
+        }
+
+        .check{width:74px;height:74px;overflow:visible}
+        .check-circle{
+          fill:none;
+          stroke:var(--blue);
+          stroke-width:2.4;
+          stroke-linecap:round;
+          stroke-dasharray:176;
+          stroke-dashoffset:176;
+          transition:stroke-dashoffset .9s ease;
+          filter:drop-shadow(0 0 10px rgba(106,169,220,.55));
+        }
+        .check-mark{
+          fill:none;
+          stroke:var(--blue);
+          stroke-width:3.6;
+          stroke-linecap:round;
+          stroke-linejoin:round;
+          stroke-dasharray:44;
+          stroke-dashoffset:44;
+          transition:stroke-dashoffset .55s ease .45s;
+          filter:drop-shadow(0 0 8px rgba(106,169,220,.55));
+        }
+        body.step-1 .check-circle{stroke-dashoffset:0}
+        body.step-1 .check-mark{stroke-dashoffset:0}
+
+        .title{
+          font-size:17px;
+          letter-spacing:.42em;
+          text-indent:.42em;
+          color:#e6f1fa;
+          opacity:0;
+          filter:blur(12px);
+          transform:translateY(8px);
+          transition:opacity .9s ease, filter .9s ease, transform .9s ease;
+        }
+        body.step-2 .title{opacity:1;filter:blur(0);transform:translateY(0)}
+        body.step-3 .title{opacity:0;filter:blur(8px);transform:translateY(-10px)}
+
+        /* ---------- 按钮 ---------- */
+        .open-btn{
+          position:absolute;
+          left:50%; top:68%;
+          transform:translate(-50%,-50%) scale(.82);
+          font-family:inherit;
+          font-size:13.5px;
+          letter-spacing:.32em;
+          text-indent:.32em;
+          color:#0b1118;
+          background:linear-gradient(135deg,#cfe6f8,#9cc7ec);
+          border:none;
+          padding:14px 40px;
+          border-radius:999px;
+          cursor:pointer;
+          opacity:0;
+          pointer-events:none;
+          transition:opacity .6s ease, transform .6s cubic-bezier(.34,1.56,.64,1);
+          -webkit-tap-highlight-color:transparent;
+        }
+        body.step-3 .open-btn{
+          opacity:1;
+          pointer-events:auto;
+          transform:translate(-50%,-50%) scale(1);
+          animation:btnPulse 2.2s ease-in-out infinite;
+        }
+        .open-btn:hover{filter:brightness(1.06)}
+        .open-btn:active{transform:translate(-50%,-50%) scale(.96)}
+        @keyframes btnPulse{
+          0%,100%{box-shadow:0 0 0 0 rgba(106,169,220,.35)}
+          50%{box-shadow:0 0 0 14px rgba(106,169,220,0)}
+        }
+        body.opening .open-btn{
+          opacity:0;
+          animation:none;
+          transform:translate(-50%,-50%) scale(.7);
+          pointer-events:none;
+        }
+
+        /* ---------- 翻开的新页面 ---------- */
+        .reveal{
+          position:fixed; inset:0;
+          background:linear-gradient(158deg,#fbfbfc 0%,#eef5fc 55%,#e6effa 100%);
+          clip-path:circle(0px at var(--bx,50%) var(--by,68%));
+          transition:clip-path 1s cubic-bezier(.72,0,.28,1);
+          z-index:20;
+          pointer-events:none;
+        }
+        body.opening .reveal{
+          clip-path:circle(150% at var(--bx,50%) var(--by,68%));
+        }
+
+        .reveal-inner{position:absolute;inset:0;display:grid;place-items:center}
+        .reveal-title{
+          font-size:22px;
+          font-weight:500;
+          letter-spacing:.5em;
+          text-indent:.5em;
+          color:#2b3a4a;
+          opacity:0;
+          transform:translateY(18px) scale(.96);
+          transition:opacity .7s ease .28s, transform .7s cubic-bezier(.22,1,.36,1) .28s;
+        }
+        body.opening .reveal-title{
+          opacity:1;
+          transform:translateY(0) scale(1);
+        }
+
+        @media (prefers-reduced-motion: reduce){
+          *{animation-duration:.001ms !important;animation-iteration-count:1 !important}
+        }
+    </style>
+</head>
+<body>
+
+<div class="scene">
+    <div class="glow"></div>
+    <div class="glow alt"></div>
+    <div class="particles" id="particles"></div>
+
+    <div class="content">
+        <svg class="check" viewBox="0 0 64 64" aria-hidden="true">
+            <circle class="check-circle" cx="32" cy="32" r="28"/>
+            <path class="check-mark" d="M20 33 L28 41 L45 24"/>
+        </svg>
+        <div class="title">验证通过</div>
+    </div>
+
+    <button class="open-btn" id="openBtn" type="button">点击打开</button>
+</div>
+
+<div class="reveal" id="reveal">
+    <div class="reveal-inner">
+        <div class="reveal-title">日记</div>
+    </div>
+</div>
+
+<script>
+    (function(){
+      'use strict';
+
+      const NEXT = 'index.html';   // ★ 翻开后进入的页面
+
+      const $ = id => document.getElementById(id);
+      const body = document.body;
+      const reveal = $('reveal');
+      const openBtn = $('openBtn');
+
+      let opened = false;
+
+      /* ---------- 粒子 ---------- */
+      (function makeParticles(){
+        const box = $('particles');
+        const n = 26;
+        for(let i = 0; i < n; i++){
+          const p = document.createElement('span');
+          p.className = 'particle';
+          const size = 1.5 + Math.random() * 2.6;
+          p.style.width  = size + 'px';
+          p.style.height = size + 'px';
+          p.style.left = (Math.random() * 100) + '%';
+          p.style.top  = (28 + Math.random() * 58) + '%';
+          p.style.animationDuration = (5 + Math.random() * 5) + 's';
+          p.style.animationDelay    = (Math.random() * 5) + 's';
+          p.style.opacity = String(0.35 + Math.random() * 0.5);
+          box.appendChild(p);
+        }
+      })();
+
+      /* ---------- 时间线 ---------- */
+      requestAnimationFrame(() => body.classList.add('step-1'));
+      setTimeout(() => body.classList.add('step-2'), 850);
+      setTimeout(() => body.classList.add('step-3'), 2250);
+
+      /* ---------- 点击翻开 ---------- */
+      function open(){
+        if(opened) return;
+        opened = true;
+
+        const r = openBtn.getBoundingClientRect();
+        const bx = r.left + r.width / 2;
+        const by = r.top + r.height / 2;
+        reveal.style.setProperty('--bx', bx + 'px');
+        reveal.style.setProperty('--by', by + 'px');
+
+        // 强制 reflow：让 circle(0px at 按钮位置) 先生效，过渡才有起点
+        void reveal.offsetWidth;
+
+        body.classList.add('opening');
+
+        setTimeout(() => {
+          location.replace(NEXT);
+        }, 1350);
+      }
+
+      openBtn.addEventListener('click', open);
+      openBtn.addEventListener('keydown', e => {
+        if(e.key === 'Enter' || e.key === ' '){
+          e.preventDefault();
+          open();
+        }
+      });
+    })();
+</script>
+</body>
+</html>
