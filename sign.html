@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-    <title>登录 · 日记 2026</title>
+    <title>寻找密码</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <style>
         :root{--bg:#fbfbfc;--fg:#1a1a1a;--muted:#a8a8b0;--line:#e8e8ec;--blue:#6aa9dc;--blue-soft:#eef5fc}
@@ -29,13 +29,14 @@
 
 <div class="auth-card">
     <div class="auth-title">日记</div>
-    <div class="auth-sub">一个账号 · 所有设备同一份</div>
-    <input class="auth-input" id="authAccount" placeholder="账号" autocomplete="username" autocapitalize="off" spellcheck="false">
-    <input class="auth-input" id="authPassword" type="password" placeholder="密码（至少 6 位）" autocomplete="current-password">
+    <div class="auth-sub">请寻找日记本的密码</div>
+
+    <!-- 已隐藏账号输入框，只保留密码 -->
+    <input class="auth-input" id="authPassword" type="password" placeholder="请输入密码" autocomplete="current-password">
+
     <div class="auth-error" id="authError"></div>
     <div class="auth-actions">
-        <button class="btn primary" id="authLogin">登录</button>
-        <button class="btn" id="authRegister">注册</button>
+        <button class="btn primary" id="authLogin">进入</button>
     </div>
 </div>
 
@@ -43,13 +44,16 @@
     (function(){
       'use strict';
 
-      // ★ 关键：客户端在 IIFE 内部创建，和单独文件时完全一样
       const supabase = window.supabase.createClient(
         'https://dhtmsamvoqzqzsbppwrb.supabase.co',
         'sb_publishable_xQFnmo3V31lamTsl7JA1eA_g02rNALs'
       );
 
       const $ = id => document.getElementById(id);
+
+      // ★ 固定账号和密码
+      const FIXED_ACCOUNT = 'rye7672';
+      const FIXED_PASSWORD = '443500';
 
       function accountToEmail(account){
         const safe = encodeURIComponent(account.trim()).replace(/%/g, '_');
@@ -58,8 +62,9 @@
 
       function setError(msg){ $('authError').textContent = msg || ''; }
       function clearError(){ setError(''); }
-      function busy(b){ $('authLogin').disabled = b; $('authRegister').disabled = b; }
+      function busy(b){ $('authLogin').disabled = b; }
 
+      // 如果已经登录，直接进入日记
       (async () => {
         try{
           const { data: { session } } = await supabase.auth.getSession();
@@ -69,49 +74,60 @@
 
       async function login(){
         clearError();
-        const account  = $('authAccount').value.trim();
         const password = $('authPassword').value;
-        if(!account){ setError('请输入账号'); return; }
-        if(!password || password.length < 6){ setError('密码至少 6 位'); return; }
 
-        busy(true);
-        const { error } = await supabase.auth.signInWithPassword({
-          email: accountToEmail(account), password
-        });
-        busy(false);
-
-        if(error){
-          setError(/Invalid login credentials/i.test(error.message) ? '账号或密码不正确' : error.message);
+        // 前端校验密码
+        if(!password){ setError('请输入密码'); return; }
+        if(password !== FIXED_PASSWORD){
+          setError('密码错误，请再仔细找找哦～');
           return;
         }
+
+        busy(true);
+        const email = accountToEmail(FIXED_ACCOUNT);
+
+        // 1. 尝试用固定账号和密码登录
+        let { data, error } = await supabase.auth.signInWithPassword({
+          email, password: FIXED_PASSWORD
+        });
+
+        // 2. 如果登录失败（可能是第一次部署，还没注册这个账号）
+        if(error && /Invalid login credentials/i.test(error.message)){
+          // 自动尝试注册该账号
+          const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
+            email, password: FIXED_PASSWORD
+          });
+
+          if(!signUpError && signUpData.session){
+            // 注册并自动登录成功
+            busy(false);
+            location.replace('diary.html');
+            return;
+          }else if(signUpError && /already|exists/i.test(signUpError.message)){
+            // 账号存在但密码不对（理论上不会走到这里，因为前面已经拦截了）
+            setError('密码错误，请再仔细找找哦～');
+          }else if(signUpError){
+            setError('登录失败，请检查 Supabase 邮箱确认设置');
+          }else{
+            setError('注册成功，但项目开启了邮箱确认，请去 Supabase 关闭。');
+          }
+          busy(false);
+          return;
+        }else if(error){
+          setError(error.message);
+          busy(false);
+          return;
+        }
+
+        // 登录成功
+        busy(false);
         location.replace('diary.html');
       }
 
-      async function register(){
-        clearError();
-        const account  = $('authAccount').value.trim();
-        const password = $('authPassword').value;
-        if(!account){ setError('请输入账号'); return; }
-        if(!password || password.length < 6){ setError('密码至少 6 位'); return; }
-
-        busy(true);
-        const { data, error } = await supabase.auth.signUp({
-          email: accountToEmail(account), password
-        });
-        busy(false);
-
-        if(error){
-          setError(/already|exists|registered/i.test(error.message) ? '该账号已被注册，请直接登录' : error.message);
-          return;
-        }
-        if(data.session) location.replace('diary.html');
-        else setError('注册成功，但项目开启了邮箱确认。请在 Supabase 控制台关闭 Confirm email 后再登录。');
-      }
-
       $('authLogin').addEventListener('click', login);
-      $('authRegister').addEventListener('click', register);
-      $('authPassword').addEventListener('keydown', e => { if(e.key === 'Enter') login(); });
-      $('authAccount').addEventListener('keydown', e => { if(e.key === 'Enter') $('authPassword').focus(); });
+      $('authPassword').addEventListener('keydown', e => {
+        if(e.key === 'Enter') login();
+      });
     })();
 </script>
 </body>

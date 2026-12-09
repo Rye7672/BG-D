@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-    <title>日记 · 开启</title>
+    <title>开启</title>
     <style>
         :root{
           --blue:#6aa9dc;
@@ -68,12 +68,13 @@
           100%{opacity:0;transform:translateY(-140px) scale(1.1)}
         }
 
-        /* ---------- 内容 ---------- */
+        /* ---------- 内容（验证图标） ---------- */
         .content{
           position:relative;
           display:flex;flex-direction:column;align-items:center;gap:18px;
           transition:opacity .6s ease, transform .8s cubic-bezier(.55,0,.45,1);
           will-change:transform,opacity;
+          margin-bottom: 15vh; /* 上移给对话框留足空间 */
         }
         body.opening .content{
           opacity:0;
@@ -82,79 +83,162 @@
 
         .check{width:74px;height:74px;overflow:visible}
         .check-circle{
-          fill:none;
-          stroke:var(--blue);
-          stroke-width:2.4;
-          stroke-linecap:round;
-          stroke-dasharray:176;
-          stroke-dashoffset:176;
-          transition:stroke-dashoffset .9s ease;
+          fill:none; stroke:var(--blue); stroke-width:2.4; stroke-linecap:round;
+          stroke-dasharray:176; stroke-dashoffset:176; transition:stroke-dashoffset .9s ease;
           filter:drop-shadow(0 0 10px rgba(106,169,220,.55));
         }
         .check-mark{
-          fill:none;
-          stroke:var(--blue);
-          stroke-width:3.6;
-          stroke-linecap:round;
-          stroke-linejoin:round;
-          stroke-dasharray:44;
-          stroke-dashoffset:44;
-          transition:stroke-dashoffset .55s ease .45s;
+          fill:none; stroke:var(--blue); stroke-width:3.6; stroke-linecap:round; stroke-linejoin:round;
+          stroke-dasharray:44; stroke-dashoffset:44; transition:stroke-dashoffset .55s ease .45s;
           filter:drop-shadow(0 0 8px rgba(106,169,220,.55));
         }
         body.step-1 .check-circle{stroke-dashoffset:0}
         body.step-1 .check-mark{stroke-dashoffset:0}
 
         .title{
-          font-size:17px;
-          letter-spacing:.42em;
-          text-indent:.42em;
-          color:#e6f1fa;
-          opacity:0;
-          filter:blur(12px);
-          transform:translateY(8px);
+          font-size:17px; letter-spacing:.42em; text-indent:.42em; color:#e6f1fa;
+          opacity:0; filter:blur(12px); transform:translateY(8px);
           transition:opacity .9s ease, filter .9s ease, transform .9s ease;
         }
         body.step-2 .title{opacity:1;filter:blur(0);transform:translateY(0)}
-        body.step-3 .title{opacity:0;filter:blur(8px);transform:translateY(-10px)}
 
-        /* ---------- 按钮 ---------- */
-        .open-btn{
-          position:absolute;
-          left:50%; top:68%;
-          transform:translate(-50%,-50%) scale(.82);
-          font-family:inherit;
-          font-size:13.5px;
-          letter-spacing:.32em;
-          text-indent:.32em;
-          color:#0b1118;
-          background:linear-gradient(135deg,#cfe6f8,#9cc7ec);
-          border:none;
-          padding:14px 40px;
-          border-radius:999px;
-          cursor:pointer;
-          opacity:0;
-          pointer-events:none;
-          transition:opacity .6s ease, transform .6s cubic-bezier(.34,1.56,.64,1);
-          -webkit-tap-highlight-color:transparent;
+        /* ---------- Galgame 对话框 ---------- */
+        .gal-dialog {
+          position: absolute;
+          bottom: 0;
+          left: 50%;
+          transform: translate(-50%, 100%);
+          width: 100%;
+          max-width: 580px;
+          background: rgba(15, 24, 35, 0.8);
+          backdrop-filter: blur(16px);
+          -webkit-backdrop-filter: blur(16px);
+          border: 1px solid rgba(106, 169, 220, 0.25);
+          border-bottom: none;
+          border-radius: 24px 24px 0 0;
+          padding: 30px 24px calc(30px + env(safe-area-inset-bottom));
+          box-shadow: 0 -10px 40px rgba(0,0,0,.6);
+          opacity: 0;
+          pointer-events: none;
+          transition: transform .6s cubic-bezier(.34,1.56,.64,1), opacity .4s ease;
+          z-index: 10;
         }
-        body.step-3 .open-btn{
-          opacity:1;
-          pointer-events:auto;
-          transform:translate(-50%,-50%) scale(1);
-          animation:btnPulse 2.2s ease-in-out infinite;
+        body.step-3 .gal-dialog {
+          transform: translate(-50%, 0);
+          opacity: 1;
+          pointer-events: auto;
         }
-        .open-btn:hover{filter:brightness(1.06)}
-        .open-btn:active{transform:translate(-50%,-50%) scale(.96)}
-        @keyframes btnPulse{
-          0%,100%{box-shadow:0 0 0 0 rgba(106,169,220,.35)}
-          50%{box-shadow:0 0 0 14px rgba(106,169,220,0)}
+        body.opening .gal-dialog {
+          transform: translate(-50%, 100%);
+          opacity: 0;
+          transition: transform .4s ease, opacity .3s ease;
         }
-        body.opening .open-btn{
-          opacity:0;
-          animation:none;
-          transform:translate(-50%,-50%) scale(.7);
-          pointer-events:none;
+
+        /* 姓名牌 */
+        .gal-name {
+          position: absolute;
+          top: -16px;
+          left: 24px;
+          background: var(--blue);
+          color: #0b1118;
+          font-size: 13px;
+          font-weight: 600;
+          letter-spacing: .1em;
+          padding: 6px 20px;
+          border-radius: 999px;
+          box-shadow: 0 4px 12px rgba(106,169,220,.4);
+        }
+
+        /* 内容区（左右布局） */
+        .gal-content {
+          display: flex;
+          gap: 16px;
+          align-items: flex-start;
+        }
+
+        /* 头像 */
+        .gal-avatar {
+          width: 72px;
+          height: 72px;
+          flex-shrink: 0;
+          border-radius: 50%;
+          border: 2px solid rgba(106, 169, 220, 0.5);
+          background: #1b2937;
+          overflow: hidden;
+          box-shadow: 0 4px 14px rgba(0,0,0,.4);
+        }
+        .gal-avatar img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+        }
+
+        /* 文本与选项 */
+        .gal-body {
+          flex: 1;
+          display: flex;
+          flex-direction: column;
+          gap: 18px;
+          min-height: 72px; /* 与头像对齐 */
+        }
+
+        .gal-text {
+          font-size: 15.5px;
+          line-height: 1.7;
+          letter-spacing: .06em;
+          color: #e6f1fa;
+          transition: opacity .2s ease, transform .2s ease;
+          padding-top: 4px;
+        }
+        .gal-text.fade-out {
+          opacity: 0;
+          transform: translateY(4px);
+        }
+
+        .gal-choices {
+          display: flex;
+          gap: 12px;
+          justify-content: flex-end;
+        }
+
+        .gal-btn {
+          font-family: inherit;
+          font-size: 14px;
+          letter-spacing: .1em;
+          padding: 10px 32px;
+          border-radius: 999px;
+          border: 1px solid rgba(106, 169, 220, 0.4);
+          background: rgba(106, 169, 220, 0.1);
+          color: #a9d0ee;
+          cursor: pointer;
+          transition: all .3s cubic-bezier(.34,1.56,.64,1);
+          -webkit-tap-highlight-color: transparent;
+        }
+        .gal-btn:hover {
+          background: rgba(106, 169, 220, 0.25);
+          color: #fff;
+          border-color: rgba(106, 169, 220, 0.8);
+        }
+        .gal-btn.primary {
+          background: var(--blue);
+          color: #0b1118;
+          border-color: var(--blue);
+          font-weight: 500;
+        }
+        .gal-btn.primary:hover {
+          background: #fff;
+          border-color: #fff;
+          box-shadow: 0 0 15px rgba(169, 208, 238, 0.4);
+        }
+        .gal-btn:active {
+          transform: scale(0.95);
+        }
+
+        /* 隐藏按钮的动画 */
+        .gal-btn.hidden {
+          opacity: 0;
+          pointer-events: none;
+          transform: scale(0.8) translateY(10px);
         }
 
         /* ---------- 翻开的新页面 ---------- */
@@ -163,8 +247,7 @@
           background:linear-gradient(158deg,#fbfbfc 0%,#eef5fc 55%,#e6effa 100%);
           clip-path:circle(0px at var(--bx,50%) var(--by,68%));
           transition:clip-path 1s cubic-bezier(.72,0,.28,1);
-          z-index:20;
-          pointer-events:none;
+          z-index:20; pointer-events:none;
         }
         body.opening .reveal{
           clip-path:circle(150% at var(--bx,50%) var(--by,68%));
@@ -172,22 +255,24 @@
 
         .reveal-inner{position:absolute;inset:0;display:grid;place-items:center}
         .reveal-title{
-          font-size:22px;
-          font-weight:500;
-          letter-spacing:.5em;
-          text-indent:.5em;
-          color:#2b3a4a;
-          opacity:0;
-          transform:translateY(18px) scale(.96);
+          font-size:22px; font-weight:500; letter-spacing:.5em; text-indent:.5em; color:#2b3a4a;
+          opacity:0; transform:translateY(18px) scale(.96);
           transition:opacity .7s ease .28s, transform .7s cubic-bezier(.22,1,.36,1) .28s;
         }
         body.opening .reveal-title{
-          opacity:1;
-          transform:translateY(0) scale(1);
+          opacity:1; transform:translateY(0) scale(1);
         }
 
         @media (prefers-reduced-motion: reduce){
           *{animation-duration:.001ms !important;animation-iteration-count:1 !important}
+        }
+
+        @media (max-width: 480px) {
+          .gal-dialog { padding: 26px 20px calc(26px + env(safe-area-inset-bottom)); }
+          .gal-avatar { width: 60px; height: 60px; }
+          .gal-body { gap: 14px; min-height: 60px; }
+          .gal-text { font-size: 14.5px; }
+          .gal-btn { padding: 8px 24px; font-size: 13.5px; }
         }
     </style>
 </head>
@@ -206,7 +291,23 @@
         <div class="title">验证通过</div>
     </div>
 
-    <button class="open-btn" id="openBtn" type="button">点击打开</button>
+    <!-- Galgame 对话框 -->
+    <div class="gal-dialog" id="galDialog">
+        <div class="gal-name">麦麦</div>
+        <div class="gal-content">
+            <div class="gal-avatar">
+                <!-- 确保图片名一致，如果加载失败不显示破碎图标 -->
+                <img src="麦麦头.jpg" alt="麦麦" onerror="this.style.display='none'">
+            </div>
+            <div class="gal-body">
+                <div class="gal-text" id="galText">想不想继续探索呢？</div>
+                <div class="gal-choices">
+                    <button class="gal-btn" id="btnNo" type="button">不想</button>
+                    <button class="gal-btn primary" id="btnYes" type="button">想</button>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
 <div class="reveal" id="reveal">
@@ -224,9 +325,25 @@
       const $ = id => document.getElementById(id);
       const body = document.body;
       const reveal = $('reveal');
-      const openBtn = $('openBtn');
+      const galText = $('galText');
+      const btnNo = $('btnNo');
+      const btnYes = $('btnYes');
 
       let opened = false;
+      let noCount = 0;
+
+      // 点击“不想”的递进文案
+      const noTexts = [
+        "想不想继续探索呢？",
+        "真的不想吗？",
+        "真的真的不想吗？",
+        "如果...是我的日记也不想吗？TvT",
+        "真的吗...？",
+        "呜呜，点一下“想”嘛...",
+        "求求你了嘛！",
+        "QwQ小羽...点一下嘛！",
+        "点一下点一下嘛！"
+      ];
 
       /* ---------- 粒子 ---------- */
       (function makeParticles(){
@@ -252,18 +369,45 @@
       setTimeout(() => body.classList.add('step-2'), 850);
       setTimeout(() => body.classList.add('step-3'), 2250);
 
-      /* ---------- 点击翻开 ---------- */
+      /* ---------- 文本切换动画 ---------- */
+      function changeText(newText) {
+        galText.classList.add('fade-out');
+        setTimeout(() => {
+          galText.textContent = newText;
+          galText.classList.remove('fade-out');
+        }, 200);
+      }
+
+      /* ---------- 点击“不想” ---------- */
+      btnNo.addEventListener('click', () => {
+        noCount++;
+
+        // 当到达最后一条文案，又点了 3 次时触发“哼”并隐藏按钮
+        // 索引 8 是最后一条，到达时的 noCount 是 8。
+        // 所以 noCount = 9, 10 是循环，noCount = 11 是第三次点击后的结果。
+        if (noCount > 10) {
+          changeText("哼");
+          btnNo.classList.add('hidden');
+          return;
+        }
+
+        const nextText = noTexts[Math.min(noCount, noTexts.length - 1)];
+        changeText(nextText);
+      });
+
+      /* ---------- 点击“想” ---------- */
       function open(){
         if(opened) return;
         opened = true;
 
-        const r = openBtn.getBoundingClientRect();
+        // 以“想”按钮的位置为圆心展开
+        const r = btnYes.getBoundingClientRect();
         const bx = r.left + r.width / 2;
         const by = r.top + r.height / 2;
         reveal.style.setProperty('--bx', bx + 'px');
         reveal.style.setProperty('--by', by + 'px');
 
-        // 强制 reflow：让 circle(0px at 按钮位置) 先生效，过渡才有起点
+        // 强制 reflow
         void reveal.offsetWidth;
 
         body.classList.add('opening');
@@ -273,13 +417,7 @@
         }, 1350);
       }
 
-      openBtn.addEventListener('click', open);
-      openBtn.addEventListener('keydown', e => {
-        if(e.key === 'Enter' || e.key === ' '){
-          e.preventDefault();
-          open();
-        }
-      });
+      btnYes.addEventListener('click', open);
     })();
 </script>
 </body>
