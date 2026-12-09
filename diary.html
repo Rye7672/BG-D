@@ -506,7 +506,7 @@
       $('userPill').addEventListener('click', async () => {
         if(!confirm('退出登录？')) return;
         await supabase.auth.signOut();
-        location.replace('index.html');
+        location.replace('sign.html');
       });
       window.addEventListener('beforeunload', () => {
         revokeReaderUrls();
@@ -517,7 +517,7 @@
         renderCalendar();
         try{
           const { data: { session } } = await supabase.auth.getSession();
-          if(!session){ location.replace('index.html'); return; }
+          if(!session){ location.replace('sign.html'); return; }
           $('userPill').classList.add('show');
           setSyncBadge('同步中…', true);
           await fetchAllMeta();
