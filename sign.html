@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-    <title>寻找密码</title>
+    <title>登录 · 日记 2026</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <style>
         :root{--bg:#fbfbfc;--fg:#1a1a1a;--muted:#a8a8b0;--line:#e8e8ec;--blue:#6aa9dc;--blue-soft:#eef5fc}
@@ -16,13 +16,71 @@
         .auth-input{width:100%;font-family:inherit;font-size:14px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#fff;outline:none;color:var(--fg);margin-bottom:10px;transition:border-color .16s}
         .auth-input:focus{border-color:var(--blue)}
         .auth-input::placeholder{color:#c0c0c6}
+        .auth-input:disabled{opacity:.7;background:#f9f9fb;cursor:not-allowed}
         .auth-error{font-size:12px;color:#c0564f;min-height:34px;line-height:1.6;letter-spacing:.02em;padding-top:2px}
         .auth-actions{display:flex;gap:10px;margin-top:4px}
-        .btn{font-family:inherit;font-size:13px;letter-spacing:.04em;padding:11px 0;border-radius:999px;border:1px solid var(--line);background:#fff;color:#4a4a4a;cursor:pointer;flex:1;transition:background .16s,border-color .16s,color .16s;-webkit-tap-highlight-color:transparent}
+
+        .btn{font-family:inherit;font-size:13px;letter-spacing:.04em;padding:11px 0;border-radius:999px;border:1px solid var(--line);background:#fff;color:#4a4a4a;cursor:pointer;flex:1;transition:background .16s,border-color .16s,color .16s;-webkit-tap-highlight-color:transparent;position:relative}
         .btn:hover{background:var(--blue-soft);border-color:#d7e6f5;color:var(--fg)}
         .btn.primary{background:var(--fg);border-color:var(--fg);color:#fff}
         .btn.primary:hover{background:#000;border-color:#000}
         .btn:disabled{opacity:.5;cursor:default}
+
+        /* 按钮内的 Loading 圈 */
+        .btn.loading {
+            color: transparent !important;
+            pointer-events: none;
+        }
+        .btn.loading::after {
+            content: "";
+            position: absolute;
+            width: 16px;
+            height: 16px;
+            top: 50%;
+            left: 50%;
+            margin: -8px 0 0 -8px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spinner .6s linear infinite;
+        }
+
+        /* 全屏 Loading 遮罩 */
+        .loading-overlay {
+            position: fixed;
+            inset: 0;
+            background: var(--bg);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity .5s ease;
+            z-index: 100;
+        }
+        .loading-overlay.show {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .spinner-ring {
+            width: 44px;
+            height: 44px;
+            border: 3px solid var(--line);
+            border-top-color: var(--blue);
+            border-radius: 50%;
+            animation: spinner .8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+        }
+        .loading-text {
+            font-size: 13px;
+            letter-spacing: .1em;
+            color: var(--muted);
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes spinner { to { transform: rotate(360deg); } }
+        @keyframes pulse { 0%, 100% { opacity: .5; } 50% { opacity: 1; } }
     </style>
 </head>
 <body>
@@ -31,13 +89,18 @@
     <div class="auth-title">日记</div>
     <div class="auth-sub">请寻找日记本的密码</div>
 
-    <!-- 已隐藏账号输入框，只保留密码 -->
-    <input class="auth-input" id="authPassword" type="password" placeholder="请输入密码" autocomplete="current-password">
+    <input class="auth-input" id="authPassword" type="password" placeholder="请输入密码" autocomplete="current-password" maxlength="6">
 
     <div class="auth-error" id="authError"></div>
     <div class="auth-actions">
         <button class="btn primary" id="authLogin">进入</button>
     </div>
+</div>
+
+<!-- 成功后全屏加载动画 -->
+<div class="loading-overlay" id="loadingOverlay">
+    <div class="spinner-ring"></div>
+    <div class="loading-text">正在翻阅日记…</div>
 </div>
 
 <script>
@@ -55,6 +118,9 @@
       const FIXED_ACCOUNT = 'rye7672';
       const FIXED_PASSWORD = '443500';
 
+      // 错误计数器
+      let errorCount = 0;
+
       function accountToEmail(account){
         const safe = encodeURIComponent(account.trim()).replace(/%/g, '_');
         return `u_${safe}@diary.local`;
@@ -62,7 +128,6 @@
 
       function setError(msg){ $('authError').textContent = msg || ''; }
       function clearError(){ setError(''); }
-      function busy(b){ $('authLogin').disabled = b; }
 
       // 如果已经登录，直接进入日记
       (async () => {
@@ -76,57 +141,81 @@
         clearError();
         const password = $('authPassword').value;
 
-        // 前端校验密码
-        if(!password){ setError('请输入密码'); return; }
-        if(password !== FIXED_PASSWORD){
-          setError('密码错误，请再仔细找找哦～');
+        // 1. 基础位数校验
+        if(!password || password.length !== 6){
+          setError('密码有六位');
           return;
         }
 
-        busy(true);
+        // 2. 密码不正确时的递进提示
+        if(password !== FIXED_PASSWORD){
+          errorCount++;
+
+          if (errorCount >= 27) {
+            setError('密码是443500');
+          } else if (errorCount >= 7) {
+            setError('请注意礼物拆封顺序！');
+          } else if (errorCount >= 2) {
+            setError('请注意密码数字顺序～');
+          } else {
+            setError('密码错误～');
+          }
+          return;
+        }
+
+        // 3. 密码正确，开启加载反馈
+        const btn = $('authLogin');
+        btn.classList.add('loading');
+        $('authPassword').disabled = true;
+
         const email = accountToEmail(FIXED_ACCOUNT);
 
-        // 1. 尝试用固定账号和密码登录
-        let { data, error } = await supabase.auth.signInWithPassword({
-          email, password: FIXED_PASSWORD
-        });
-
-        // 2. 如果登录失败（可能是第一次部署，还没注册这个账号）
-        if(error && /Invalid login credentials/i.test(error.message)){
-          // 自动尝试注册该账号
-          const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
+        try {
+          // 尝试登录
+          let { data, error } = await supabase.auth.signInWithPassword({
             email, password: FIXED_PASSWORD
           });
 
-          if(!signUpError && signUpData.session){
-            // 注册并自动登录成功
-            busy(false);
-            location.replace('diary.html');
-            return;
-          }else if(signUpError && /already|exists/i.test(signUpError.message)){
-            // 账号存在但密码不对（理论上不会走到这里，因为前面已经拦截了）
-            setError('密码错误，请再仔细找找哦～');
-          }else if(signUpError){
-            setError('登录失败，请检查 Supabase 邮箱确认设置');
-          }else{
-            setError('注册成功，但项目开启了邮箱确认，请去 Supabase 关闭。');
+          // 如果登录失败，说明是首次部署，尝试自动注册
+          if(error && /Invalid login credentials/i.test(error.message)){
+            const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
+              email, password: FIXED_PASSWORD
+            });
+            if(signUpError && !/already|exists/i.test(signUpError.message)){
+              throw signUpError;
+            }
+          } else if(error){
+            throw error;
           }
-          busy(false);
-          return;
-        }else if(error){
-          setError(error.message);
-          busy(false);
-          return;
-        }
 
-        // 登录成功
-        busy(false);
-        location.replace('diary.html');
+          // 登录/注册成功，显示全屏动画并跳转
+          $('loadingOverlay').classList.add('show');
+
+          setTimeout(() => {
+            location.replace('diary.html');
+          }, 1200); // 停留 1.2 秒展现动画
+
+        } catch(err) {
+          // 网络或系统错误，恢复按钮状态
+          btn.classList.remove('loading');
+          $('authPassword').disabled = false;
+          setError(err.message || '网络异常，请检查网络后重试');
+        }
       }
 
       $('authLogin').addEventListener('click', login);
+
+      // 输入时清除错误提示，但保留 errorCount，方便递进
+      $('authPassword').addEventListener('input', () => {
+        if(!$('authLogin').classList.contains('loading')) {
+          clearError();
+        }
+      });
+
       $('authPassword').addEventListener('keydown', e => {
-        if(e.key === 'Enter') login();
+        if(e.key === 'Enter' && !$('authLogin').classList.contains('loading')) {
+          login();
+        }
       });
     })();
 </script>

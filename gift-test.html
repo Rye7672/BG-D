@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>礼盒短信 · 测试页</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+             background:#fbfbfc;color:#1a1a1a;max-width:640px;margin:0 auto;padding:32px 20px 80px;line-height:1.7}
+        h1{font-size:18px;font-weight:600;letter-spacing:.04em;margin-bottom:6px}
+        .sub{font-size:12px;color:#a0a0a8;letter-spacing:.04em;margin-bottom:26px}
+        .card{background:#fff;border:1px solid #e8e8ec;border-radius:14px;padding:20px;margin-bottom:18px}
+        .card h2{font-size:12.5px;font-weight:600;letter-spacing:.14em;color:#a0a0a8;margin-bottom:14px}
+        label{display:block;font-size:12px;color:#8a8a92;letter-spacing:.04em;margin-bottom:6px}
+        input{width:100%;font-family:inherit;font-size:14px;padding:10px 14px;border:1px solid #e8e8ec;border-radius:10px;
+              outline:none;transition:border-color .16s,box-shadow .16s;background:#fff;color:#1a1a1a;margin-bottom:12px}
+        input:focus{border-color:#cfe3f5;box-shadow:0 0 0 3px #eef5fc}
+        button{font-family:inherit;font-size:13.5px;letter-spacing:.04em;padding:11px 22px;border-radius:999px;border:none;
+               background:#1a1a1a;color:#fff;cursor:pointer;transition:background .16s,transform .16s}
+        button:hover:not(:disabled){background:#000;transform:translateY(-1px)}
+        button:disabled{opacity:.45;cursor:default}
+        button.ghost{background:#fff;border:1px solid #e8e8ec;color:#555}
+        button.ghost:hover:not(:disabled){background:#eef5fc;border-color:#d7e6f5}
+        .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+        .status{font-size:13px;letter-spacing:.03em}
+        .status.ok{color:#1f7a3d}
+        .status.err{color:#c0392b}
+        .status.info{color:#6a6a72}
+        pre{font-size:12px;line-height:1.65;background:#f6f6f8;border:1px solid #e8e8ec;border-radius:10px;
+            padding:14px;overflow-x:auto;white-space:pre-wrap;word-break:break-all;color:#3a3a42;margin-top:12px;max-height:420px}
+        .hint{font-size:11.5px;color:#a0a0a8;letter-spacing:.04em;margin-top:8px;line-height:1.8}
+        .badge{display:inline-block;font-size:10.5px;letter-spacing:.1em;padding:2px 9px;border-radius:999px;
+               background:#eef5fc;color:#4a7fb0;margin-left:8px;vertical-align:middle}
+        .badge.signed{background:#e9f7ee;color:#2c8a4e}
+
+        /* 验证码展示区 */
+        .code-box{margin-top:14px;padding:16px 18px;border-radius:12px;
+                  background:linear-gradient(180deg,#fffdf5,#fdf6e3);border:1px solid #f0e4c2;
+                  box-shadow:0 6px 16px rgba(150,110,30,.1);display:none}
+        .code-box.show{display:block}
+        .code-box .lbl{font-size:11.5px;letter-spacing:.14em;color:#a08442;margin-bottom:6px}
+        .code-box .val{font-size:30px;font-weight:600;letter-spacing:.3em;color:#6b5326;
+                       font-variant-numeric:tabular-nums;line-height:1.2}
+        .code-box .note{font-size:11.5px;color:#a08442;margin-top:8px;letter-spacing:.02em}
+    </style>
+</head>
+<body>
+
+<h1>🎁 礼盒短信 · 独立测试页 <span class="badge" id="authBadge">未登录</span></h1>
+<p class="sub">用号码认证服务 SendSmsVerifyCode。成功后返回验证码，去手机短信里比对。</p>
+
+<!-- 登录 -->
+<div class="card" id="loginCard">
+    <h2>1 · 用日记账号登录</h2>
+    <label>邮箱</label>
+    <input id="email" type="email" autocomplete="username" placeholder="你登录日记用的邮箱">
+    <label>密码</label>
+    <input id="password" type="password" autocomplete="current-password" placeholder="密码">
+    <div class="row">
+        <button id="loginBtn">登录</button>
+        <button id="logoutBtn" class="ghost" disabled>退出</button>
+    </div>
+    <div class="status info" id="loginStatus" style="margin-top:12px"></div>
+</div>
+
+<!-- 调用 -->
+<div class="card">
+    <h2>2 · 点击发送短信</h2>
+    <div class="row">
+        <button id="sendBtn" disabled>发送礼盒短信</button>
+        <button id="copyBtn" class="ghost" disabled>复制响应 JSON</button>
+    </div>
+    <div class="status info" id="sendStatus" style="margin-top:12px">请先登录。</div>
+
+    <div class="code-box" id="codeBox">
+        <div class="lbl">短信验证码</div>
+        <div class="val" id="codeVal"></div>
+        <div class="note">手机短信里应收到同一个码，5 分钟内有效。</div>
+    </div>
+
+    <pre id="output" style="display:none"></pre>
+    <p class="hint">
+        响应里的 <code>sbErrorCode</code> 是 Supabase 给的失败原因，<code>body</code> 是函数返回的 JSON。<br>
+        成功时应看到 <code>body.ok:true</code> 和 <code>body.code</code>；<br>
+        失败时 <code>body.error.Code</code> 里有 <code>isv.xxx</code>，是阿里云的错误码。
+    </p>
+</div>
+
+<script>
+    (function(){
+      'use strict';
+
+      const SUPABASE_URL  = 'https://dhtmsamvoqzqzsbppwrb.supabase.co';
+      const SUPABASE_ANON = 'sb_publishable_xQFnmo3V31lamTsl7JA1eA_g02rNALs';
+      const FN_URL = SUPABASE_URL + '/functions/v1/send-gift-sms';
+
+      const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+      const $ = id => document.getElementById(id);
+
+      let lastOutput = '';
+
+      function setLoginState(session){
+        const signed = !!session;
+        $('authBadge').textContent = signed ? '已登录' : '未登录';
+        $('authBadge').classList.toggle('signed', signed);
+
+        $('loginBtn').disabled = signed;
+        $('logoutBtn').disabled = !signed;
+        $('sendBtn').disabled = !signed;
+
+        if(signed){
+          $('loginStatus').className = 'status ok';
+          $('loginStatus').textContent = '已登录：' + (session.user.email || session.user.id);
+          $('sendStatus').className = 'status info';
+          $('sendStatus').textContent = '准备好了，点上面的按钮发送。';
+        }else{
+          $('loginStatus').className = 'status info';
+          $('loginStatus').textContent = '';
+          $('sendStatus').className = 'status info';
+          $('sendStatus').textContent = '请先登录。';
+          $('output').style.display = 'none';
+          $('codeBox').classList.remove('show');
+          $('copyBtn').disabled = true;
+          lastOutput = '';
+        }
+      }
+
+      function showOut(obj){
+        lastOutput = JSON.stringify(obj, null, 2);
+        const el = $('output');
+        el.style.display = 'block';
+        el.textContent = lastOutput;
+        $('copyBtn').disabled = false;
+      }
+
+      function showCode(code){
+        $('codeBox').classList.add('show');
+        $('codeVal').textContent = code || '-';
+      }
+
+      function hideCode(){
+        $('codeBox').classList.remove('show');
+        $('codeVal').textContent = '';
+      }
+
+      async function refresh(){
+        const { data: { session } } = await supabase.auth.getSession();
+        setLoginState(session);
+      }
+
+      /* 登录 */
+      $('loginBtn').addEventListener('click', async () => {
+        const email = $('email').value.trim();
+        const password = $('password').value;
+        if(!email || !password){
+          $('loginStatus').className = 'status err';
+          $('loginStatus').textContent = '邮箱和密码都要填。';
+          return;
+        }
+        $('loginBtn').disabled = true;
+        $('loginStatus').className = 'status info';
+        $('loginStatus').textContent = '登录中…';
+
+        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+        if(error){
+          $('loginStatus').className = 'status err';
+          $('loginStatus').textContent = '登录失败：' + error.message;
+          $('loginBtn').disabled = false;
+          return;
+        }
+        setLoginState(data.session);
+      });
+
+      /* 退出 */
+      $('logoutBtn').addEventListener('click', async () => {
+        await supabase.auth.signOut();
+        setLoginState(null);
+      });
+
+      /* 发送 */
+      $('sendBtn').addEventListener('click', async () => {
+        $('sendBtn').disabled = true;
+        $('sendStatus').className = 'status info';
+        $('sendStatus').textContent = '调用中…';
+        $('output').style.display = 'none';
+        $('copyBtn').disabled = true;
+        hideCode();
+
+        const t0 = performance.now();
+        try {
+          const { data: { session } } = await supabase.auth.getSession();
+          if(!session) throw new Error('没有 session，请重新登录');
+
+          const res = await fetch(FN_URL, {
+            method: 'POST',
+            headers: {
+              'Authorization': 'Bearer ' + session.access_token,
+              'apikey': SUPABASE_ANON,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ reason: 'debug' }),
+          });
+
+          const ms = Math.round(performance.now() - t0);
+          const sbError = res.headers.get('sb-error-code');
+          const text = await res.text();
+
+          let body;
+          try { body = JSON.parse(text); } catch { body = text; }
+
+          showOut({
+            ms,
+            httpStatus: res.status,
+            sbErrorCode: sbError || '(无)',
+            body,
+          });
+
+          if(res.ok && body && body.ok){
+            $('sendStatus').className = 'status ok';
+            $('sendStatus').textContent = `成功（${ms}ms），验证码已发送，去查手机。`;
+            showCode(body.code);
+          }else{
+            $('sendStatus').className = 'status err';
+            const errCode = body && body.error && body.error.Code;
+            $('sendStatus').textContent =
+              `失败（${ms}ms） status=${res.status} code=${sbError || errCode || '无'}`;
+          }
+        } catch(e) {
+          showOut({ stage: 'exception', message: e && e.message ? e.message : String(e) });
+          $('sendStatus').className = 'status err';
+          $('sendStatus').textContent = '异常：' + (e && e.message ? e.message : e);
+        } finally {
+          $('sendBtn').disabled = false;
+        }
+      });
+
+      /* 复制 */
+      $('copyBtn').addEventListener('click', async () => {
+        if(!lastOutput) return;
+        try {
+          await navigator.clipboard.writeText(lastOutput);
+          $('copyBtn').textContent = '已复制 ✓';
+          setTimeout(() => { $('copyBtn').textContent = '复制响应 JSON'; }, 1400);
+        } catch {
+          $('copyBtn').textContent = '复制失败';
+          setTimeout(() => { $('copyBtn').textContent = '复制响应 JSON'; }, 1400);
+        }
+      });
+
+      /* 启动 */
+      (async () => {
+        await refresh();
+        supabase.auth.onAuthStateChange((_evt, session) => setLoginState(session));
+      })();
+    })();
+</script>
+</body>
+</html>
