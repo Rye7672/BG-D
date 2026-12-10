@@ -133,20 +133,16 @@
         .lb-count:empty{display:none}
 
         /* ============================================
-           惊喜礼盒 · 只在最后一篇显示
+           惊喜礼盒
            ============================================ */
         .gift-wrap{
             margin:64px auto 20px;
-            /* 默认隐藏：display:none 优先级高于 [hidden]，不会被覆盖 */
             display:none;
             flex-direction:column;
             align-items:center;
             gap:24px;
         }
-        /* 只有加上 .on 才显示 —— JS 精确控制 */
-        .gift-wrap.on{
-            display:flex;
-        }
+        .gift-wrap.on{ display:flex; }
 
         .gift-box{
             position:relative;
@@ -319,6 +315,28 @@
             box-shadow:0 0 8px rgba(106,169,220,.6);
         }
 
+        /* 重发链接 */
+        .gift-resend{
+            display:block;
+            margin:12px auto 0;
+            padding:6px 12px;
+            border:none;
+            background:transparent;
+            font-family:inherit;
+            font-size:11.5px;
+            letter-spacing:.16em;
+            color:#a2b6c9;
+            cursor:pointer;
+            text-decoration:none;
+            transition:color .16s ease, letter-spacing .2s ease;
+            -webkit-tap-highlight-color:transparent;
+        }
+        .gift-resend:hover{
+            color:#4a89bc;
+            letter-spacing:.18em;
+        }
+        .gift-resend:active{ color:#3a6f96; }
+
         @media (max-width:480px){
           body{padding:22px 14px 92px}
           .calendar{gap:6px}
@@ -410,7 +428,7 @@
             </div>
         </div>
 
-        <!-- 惊喜礼盒（仅最后一篇显示，默认隐藏） -->
+        <!-- 惊喜礼盒（仅最后一篇显示） -->
         <div class="gift-wrap" id="giftWrap">
             <button class="gift-box" id="giftBox" type="button" aria-label="打开惊喜礼盒">
                 <span class="gift-body"></span>
@@ -800,13 +818,24 @@
         return div;
       }
 
+      function giftResendNode(){
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'gift-resend';
+        btn.textContent = '没收到嘛？重新发送！';
+        return btn;
+      }
+
       function renderGiftPaper(state){
         const paper = $('giftPaper');
         paper.innerHTML = GIFT_PAPER_HTML;
-        if(state) paper.appendChild(giftStatusNode(state));
+        if(!state) return;
+        paper.appendChild(giftStatusNode(state));
+        if(state === 'done'){
+          paper.appendChild(giftResendNode());
+        }
       }
 
-      /* 核心：用 class .on 精确控制礼盒显示，只对时间线最后一篇显示 */
       function setupGift(){
         const wrap = $('giftWrap');
         const box  = $('giftBox');
@@ -815,7 +844,6 @@
         const lastId  = allKeys.length ? allKeys[allKeys.length - 1] : null;
 
         if(lastId && currentId === lastId){
-          // 是最后一篇 → 显示
           wrap.classList.add('on');
 
           const sentKey = 'gift_sent_' + currentId;
@@ -831,7 +859,6 @@
             $('giftPaper').innerHTML = GIFT_PAPER_HTML;
           }
         }else{
-          // 不是最后一篇 → 隐藏
           wrap.classList.remove('on');
           wrap.classList.remove('open');
           box.classList.remove('opened');
@@ -1315,6 +1342,63 @@
         });
       }
 
+      /* ============================================
+         礼盒发送流程（首次 & 重新发送共用）
+         ============================================ */
+      async function runGiftFlow(){
+        const box  = $('giftBox');
+        const wrap = $('giftWrap');
+
+        // 60 秒冷却
+        const lastSent = Number(localStorage.getItem('gift_last_sent') || 0);
+        const now = Date.now();
+        if(now - lastSent < 60000){
+          const wait = Math.ceil((60000 - (now - lastSent)) / 1000);
+          showToast(`请等待 ${wait} 秒再试～`);
+          return;
+        }
+
+        box.disabled = true;
+        box.classList.add('opened');
+        wrap.classList.add('open');
+        renderGiftPaper('pending');
+
+        const t0 = Date.now();
+        let invokeOk = false;
+        try {
+          const { data, error } = await supabase.functions.invoke('send-gift-sms', {
+            body: { reason: 'gift' }
+          });
+          if(error) throw error;
+          invokeOk = !!(data && data.ok);
+          if(!invokeOk){
+            console.warn('短信未成功', data);
+          }
+        } catch(e){
+          console.warn('短信请求异常', e);
+        }
+
+        const elapsed = Date.now() - t0;
+        const minShow = 3000;
+        const maxShow = 5000;
+
+        if(elapsed < minShow){
+          await new Promise(r => setTimeout(r, minShow - elapsed));
+        } else if(elapsed < maxShow){
+          await new Promise(r => setTimeout(r, Math.min(maxShow - elapsed, 900)));
+        }
+
+        if(invokeOk){
+          localStorage.setItem('gift_last_sent', String(now));
+          if(currentId) localStorage.setItem('gift_sent_' + currentId, '1');
+          renderGiftPaper('done');
+          showToast('惊喜已送出 ✦');
+        }else{
+          renderGiftPaper('done');
+        }
+      }
+
+      /* ---------- 事件绑定 ---------- */
       $('prevMonth').addEventListener('click', () => {
         if(!inRangeIndex(viewDate.getFullYear(), viewDate.getMonth()-1)) return;
         viewDate.setMonth(viewDate.getMonth()-1);
@@ -1364,69 +1448,28 @@
         openEditor(d, null);
       });
 
-      /* 礼盒：直接开盖 → 寄出中（3~5s）→ 已寄出 */
+      /* 礼盒点击（首次打开） */
       $('giftBox').addEventListener('click', async () => {
-        const box   = $('giftBox');
-        const wrap  = $('giftWrap');
-
+        const box = $('giftBox');
         if(box.disabled) return;
 
         const sentKey = currentId ? 'gift_sent_' + currentId : null;
-
         if(sentKey && localStorage.getItem(sentKey) === '1'){
           box.classList.add('opened');
           box.disabled = true;
-          wrap.classList.add('open');
+          $('giftWrap').classList.add('open');
           renderGiftPaper('done');
           return;
         }
 
-        const lastSent = Number(localStorage.getItem('gift_last_sent') || 0);
-        const now = Date.now();
-        if(now - lastSent < 60000){
-          const wait = Math.ceil((60000 - (now - lastSent)) / 1000);
-          showToast(`请等待 ${wait} 秒再试～`);
-          return;
-        }
+        await runGiftFlow();
+      });
 
-        box.disabled = true;
-        box.classList.add('opened');
-        wrap.classList.add('open');
-        renderGiftPaper('pending');
-
-        const t0 = Date.now();
-        let invokeOk = false;
-        try {
-          const { data, error } = await supabase.functions.invoke('send-gift-sms', {
-            body: { reason: 'gift' }
-          });
-          if(error) throw error;
-          invokeOk = !!(data && data.ok);
-          if(!invokeOk){
-            console.warn('短信未成功', data);
-          }
-        } catch(e){
-          console.warn('短信请求异常', e);
-        }
-
-        const elapsed = Date.now() - t0;
-        const minShow = 3000;
-        const maxShow = 5000;
-
-        if(elapsed < minShow){
-          await new Promise(r => setTimeout(r, minShow - elapsed));
-        } else if(elapsed < maxShow){
-          await new Promise(r => setTimeout(r, Math.min(maxShow - elapsed, 900)));
-        }
-
-        if(invokeOk){
-          localStorage.setItem('gift_last_sent', String(now));
-          if(sentKey) localStorage.setItem(sentKey, '1');
-          renderGiftPaper('done');
-          showToast('惊喜已送出 ✦');
-        }else{
-          renderGiftPaper('done');
-        }
+      /* 事件委托：处理「没收到嘛？重新发送！」的点击 */
+      $('giftPaper').addEventListener('click', (e) => {
+        const btn = e.target.closest('.gift-resend');
+        if(!btn) return;
+        runGiftFlow();
       });
 
       $('cancelEdit').addEventListener('click', closeEditor);
