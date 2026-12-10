@@ -17,8 +17,8 @@
         header{display:flex;align-items:center;gap:12px;margin-bottom:30px}
         .month{flex:1;text-align:center;font-size:19px;font-weight:500;letter-spacing:.06em}
         .nav{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:#fff;color:#555;font-size:15px;line-height:1;cursor:pointer;display:grid;place-items:center;transition:background .18s,border-color .18s,color .18s,opacity .18s;-webkit-tap-highlight-color:transparent}
-        .nav:hover:not(:disabled){background:var(--blue-soft);border-color:#d7e6f5;color:var(--fg)}
-        .nav:disabled{opacity:.26;cursor:default}
+        .nav:hover:not(.is-disabled){background:var(--blue-soft);border-color:#d7e6f5;color:var(--fg)}
+        .nav.is-disabled{opacity:.26;cursor:default}
         .weekdays{display:grid;grid-template-columns:repeat(7,1fr);margin-bottom:10px}
         .weekdays span{text-align:center;font-size:11px;letter-spacing:.14em;color:var(--muted)}
         .calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
@@ -52,6 +52,9 @@
         .btn:hover{background:var(--blue-soft);border-color:#d7e6f5;color:var(--fg)}
         .btn.primary{background:var(--fg);border-color:var(--fg);color:#fff}
         .btn.primary:hover{background:#000;border-color:#000}
+
+        /* ===== 只读模式：隐藏所有“写”的入口 ===== */
+        body:not(.edit-mode) .edit-only{display:none}
 
         .entry-nav{display:flex;align-items:center;justify-content:space-between;gap:10px}
         .entry-nav-btn{font-family:inherit;font-size:12px;letter-spacing:.04em;padding:5px 13px;border-radius:999px;border:1px solid var(--line);background:#fff;color:#5a5a62;cursor:pointer;transition:background .16s,border-color .16s,color .16s,opacity .16s;-webkit-tap-highlight-color:transparent;white-space:nowrap}
@@ -379,14 +382,14 @@
 
 <p class="foot-note">2026.10 — 2026.12<br>by 黑麦</p>
 
-<button class="fab" id="todayBtn" aria-label="写日记">＋</button>
+<button class="fab edit-only" id="todayBtn" aria-label="写日记">＋</button>
 
 <section class="overlay" id="dayList">
     <div class="reader-inner">
         <div class="topbar">
             <div class="date-label" id="dayListDate"></div>
             <div class="actions">
-                <button class="btn primary" id="dayListNew">＋ 写一篇</button>
+                <button class="btn primary edit-only" id="dayListNew">＋ 写一篇</button>
                 <button class="btn" id="dayListClose">关闭</button>
             </div>
         </div>
@@ -403,9 +406,9 @@
                     <div class="meta" id="readerMeta"></div>
                 </div>
                 <div class="actions">
-                    <button class="btn" id="newSameDay">＋ 同日一篇</button>
-                    <button class="btn" id="editBtn">编辑</button>
-                    <button class="btn" id="deleteBtn">删除</button>
+                    <button class="btn edit-only" id="newSameDay">＋ 同日一篇</button>
+                    <button class="btn edit-only" id="editBtn">编辑</button>
+                    <button class="btn edit-only" id="deleteBtn">删除</button>
                     <button class="btn" id="closeReader">关闭</button>
                 </div>
             </div>
@@ -485,7 +488,7 @@
         '<p>哈喽小羽，感谢你看到这里，</p>' +
         '<p>耐心看完这些没能发给你的絮絮叨叨。</p>' +
         '<p>很感谢，很感恩，很感激，可以遇到你。</p>' +
-        '<p>这是我一辈子最大的幸运...</p>' +
+        '<p>这是我一生最大的幸运...</p>' +
         '<p>嘿嘿</p>' +
         '<p>为你准备了一个小惊喜～</p>' +
         '<p>打开手机看看吧！</p>';
@@ -513,6 +516,12 @@
 
       let lbUrls = [];
       let lbIndex = 0;
+
+      /* ============ 只读 / 编辑 模式 ============ */
+      let editMode = false;               // 默认只读
+      let secretTaps = 0;                 // 灰色左箭头的连击计数
+      let secretTimer = null;
+      const SECRET_TAP_RESET = 1600;      // 连击间隔超过这个时间就重置
 
       const pad   = n => String(n).padStart(2, '0');
       const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -640,6 +649,30 @@
         toastTimer = setTimeout(() => el.classList.remove('show'), 1600);
       }
 
+      /* ---------- 模式切换 ---------- */
+      function setEditMode(on){
+        editMode = !!on;
+        document.body.classList.toggle('edit-mode', editMode);
+        if(editMode){
+          showToast('✦ 编辑模式已开启');
+        }else{
+          // 退出编辑模式时，把可能开着的编辑界面关掉
+          if($('editor').classList.contains('show')) closeEditor();
+          showToast('已回到只读模式');
+        }
+      }
+
+      function registerSecretTap(){
+        secretTaps++;
+        clearTimeout(secretTimer);
+        secretTimer = setTimeout(() => { secretTaps = 0; }, SECRET_TAP_RESET);
+        if(secretTaps >= 3){
+          secretTaps = 0;
+          clearTimeout(secretTimer);
+          setEditMode(!editMode);
+        }
+      }
+
       function dayEntries(date){
         return [...metaMap.values()]
           .filter(m => m.date === date)
@@ -649,8 +682,8 @@
       function renderCalendar(){
         const y = viewDate.getFullYear(), m = viewDate.getMonth();
         $('monthLabel').textContent = `${y}年${m+1}月`;
-        $('prevMonth').disabled = !inRangeIndex(y, m-1);
-        $('nextMonth').disabled = !inRangeIndex(y, m+1);
+        $('prevMonth').classList.toggle('is-disabled', !inRangeIndex(y, m-1));
+        $('nextMonth').classList.toggle('is-disabled', !inRangeIndex(y, m+1));
 
         const byDate = new Map();
         metaMap.forEach(meta => {
@@ -700,7 +733,11 @@
 
       function openDay(date){
         const list = dayEntries(date);
-        if(list.length === 0){ openEditor(date, null); return; }
+        if(list.length === 0){
+          if(!editMode){ showToast('这一天还没有内容'); return; }
+          openEditor(date, null);
+          return;
+        }
         if(list.length === 1){ openReader(list[0].id); return; }
         openDayList(date);
       }
@@ -1400,10 +1437,21 @@
 
       /* ---------- 事件绑定 ---------- */
       $('prevMonth').addEventListener('click', () => {
-        if(!inRangeIndex(viewDate.getFullYear(), viewDate.getMonth()-1)) return;
-        viewDate.setMonth(viewDate.getMonth()-1);
-        renderCalendar();
+        const y = viewDate.getFullYear(), m = viewDate.getMonth();
+
+        if(inRangeIndex(y, m-1)){
+          viewDate.setMonth(m-1);
+          renderCalendar();
+          return;
+        }
+
+        // 已经是边界：按钮显示为灰色。
+        // 在 2026 年 10 月，连续点三下灰色左箭头 → 切换编辑/只读模式
+        if(y === MIN_Y && m === MIN_M){
+          registerSecretTap();
+        }
       });
+
       $('nextMonth').addEventListener('click', () => {
         if(!inRangeIndex(viewDate.getFullYear(), viewDate.getMonth()+1)) return;
         viewDate.setMonth(viewDate.getMonth()+1);
@@ -1428,6 +1476,7 @@
 
       $('dayListClose').addEventListener('click', closeDayList);
       $('dayListNew').addEventListener('click', () => {
+        if(!editMode) return;
         if(!currentDayListDate) return;
         const date = currentDayListDate;
         closeDayList();
@@ -1436,12 +1485,17 @@
 
       $('closeReader').addEventListener('click', closeReader);
       $('editBtn').addEventListener('click', () => {
+        if(!editMode) return;
         const date = currentDate, id = currentId;
         closeReader();
         openEditor(date, id);
       });
-      $('deleteBtn').addEventListener('click', removeEntry);
+      $('deleteBtn').addEventListener('click', () => {
+        if(!editMode) return;
+        removeEntry();
+      });
       $('newSameDay').addEventListener('click', () => {
+        if(!editMode) return;
         const d = currentDate;
         if(!d) return;
         closeReader();
@@ -1542,6 +1596,7 @@
       });
 
       (async function init(){
+        document.body.classList.toggle('edit-mode', editMode); // 默认只读
         renderCalendar();
         renderComposerAvatar();
         try{
