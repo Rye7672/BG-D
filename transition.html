@@ -74,7 +74,12 @@
           display:flex;flex-direction:column;align-items:center;gap:18px;
           transition:opacity .6s ease, transform .8s cubic-bezier(.55,0,.45,1);
           will-change:transform,opacity;
-          margin-bottom: 15vh; /* 上移给对话框留足空间 */
+          margin-bottom: 15vh;
+        }
+        body.step-3 .content{
+          opacity:0;
+          transform:translateY(-16px) scale(.96);
+          pointer-events:none;
         }
         body.opening .content{
           opacity:0;
@@ -102,6 +107,240 @@
         }
         body.step-2 .title{opacity:1;filter:blur(0);transform:translateY(0)}
 
+        /* ================= 信封 ================= */
+        .envelope-wrap{
+          position:absolute;
+          left:50%; top:50%;
+          transform:translate(-50%,-50%) scale(.86);
+          display:flex; flex-direction:column; align-items:center; gap:26px;
+          opacity:0; pointer-events:none;
+          transition:opacity .8s ease, transform .8s cubic-bezier(.22,1,.36,1);
+          z-index:5;
+        }
+        body.step-3 .envelope-wrap{
+          opacity:1;
+          transform:translate(-50%,-50%) scale(1);
+          pointer-events:auto;
+          transition-delay:.35s;
+        }
+        body.step-3 .envelope-wrap.gone{
+          opacity:0;
+          transform:translate(-50%,-50%) scale(1.14);
+          pointer-events:none;
+          transition-delay:0s;
+          transition-duration:.45s;
+        }
+
+        .envelope-float{
+          animation:envFloat 4.6s ease-in-out infinite;
+        }
+        @keyframes envFloat{
+          0%,100%{transform:translateY(0) rotate(-1.2deg)}
+          50%{transform:translateY(-10px) rotate(1.2deg)}
+        }
+
+        .envelope{
+          position:relative;
+          width:min(66vw,250px);
+          aspect-ratio:3 / 2;
+          padding:0; border:0; background:transparent;
+          cursor:pointer;
+          perspective:900px;
+          -webkit-tap-highlight-color:transparent;
+          filter:drop-shadow(0 18px 30px rgba(0,0,0,.55));
+          transition:filter .4s ease, transform .4s ease;
+        }
+        .envelope:hover{
+          filter:drop-shadow(0 22px 38px rgba(106,169,220,.42));
+          transform:translateY(-3px);
+        }
+
+        .env-back{
+          position:absolute; inset:0;
+          border-radius:10px;
+          background:linear-gradient(150deg,#2a3f55 0%,#16222e 100%);
+          border:1px solid rgba(106,169,220,.35);
+        }
+
+        .env-paper{
+          position:absolute;
+          left:7%; right:7%; top:10%; height:74%;
+          border-radius:5px;
+          background:linear-gradient(180deg,#fdfaf2,#efe6d4);
+          box-shadow:0 -2px 12px rgba(0,0,0,.25);
+          z-index:2;
+          opacity:0;
+          transform:translateY(12%);
+          transition:transform .6s cubic-bezier(.34,1.4,.64,1), opacity .4s ease;
+        }
+        .envelope.open .env-paper{
+          opacity:1;
+          transform:translateY(-22%);
+        }
+
+        .env-pocket{
+          position:absolute; inset:0;
+          border-radius:10px;
+          background:linear-gradient(160deg,#2e465e,#1c2b3a);
+          clip-path:polygon(0 0, 50% 55%, 100% 0, 100% 100%, 0 100%);
+          z-index:3;
+        }
+
+        .env-flap{
+          position:absolute; top:0; left:0; width:100%; height:58%;
+          border-radius:10px 10px 0 0;
+          background:linear-gradient(150deg,#3c5873,#233647);
+          clip-path:polygon(0 0, 100% 0, 50% 100%);
+          transform-origin:top center;
+          transform:rotateX(0deg);
+          transition:transform .65s cubic-bezier(.6,0,.3,1);
+          z-index:4;
+        }
+        .envelope.open .env-flap{
+          transform:rotateX(-172deg);
+        }
+
+        .env-seal{
+          position:absolute;
+          left:50%; top:52%;
+          width:34px; height:34px;
+          margin-left:-17px; margin-top:-17px;
+          border-radius:50%;
+          display:grid; place-items:center;
+          font-size:15px; color:#dceaf7;
+          background:radial-gradient(circle at 35% 30%, #7fb6e2, #4b7ea8);
+          box-shadow:0 3px 10px rgba(0,0,0,.4), inset 0 0 6px rgba(255,255,255,.35);
+          z-index:5;
+          transition:opacity .35s ease, transform .35s ease;
+        }
+        .envelope.open .env-seal{
+          opacity:0;
+          transform:scale(.6);
+        }
+
+        .env-hint{
+          font-size:13px;
+          letter-spacing:.32em;
+          text-indent:.32em;
+          color:#8fb3d1;
+          opacity:.85;
+          animation:hintBreath 2.6s ease-in-out infinite;
+        }
+        @keyframes hintBreath{
+          0%,100%{opacity:.45}
+          50%{opacity:1}
+        }
+
+        /* ================= 信纸 ================= */
+        .letter-panel{
+          position:fixed; inset:0;
+          display:flex; flex-direction:column; align-items:center; justify-content:center;
+          gap:18px;
+          padding:max(4vh,24px) 18px;
+          z-index:15;
+          opacity:0;
+          pointer-events:none;
+          transition:opacity .5s ease;
+        }
+        .letter-panel.open{opacity:1;pointer-events:auto}
+
+        .letter-sheet{
+          position:relative;
+          width:min(90vw,400px);
+          max-height:calc(100vh - 200px);
+          max-height:calc(100dvh - 200px);
+          overflow-y:auto;
+          overscroll-behavior:contain;
+          -webkit-overflow-scrolling:touch;
+          padding:34px 26px 38px;
+          border-radius:6px;
+          background:
+            radial-gradient(circle at 22% 8%, rgba(255,255,255,.95), transparent 62%),
+            linear-gradient(165deg,#fdfbf5 0%,#f5efe2 62%,#efe7d7 100%);
+          color:#3c342a;
+          font-family:"Songti SC","STSong","SimSun",Georgia,"PingFang SC",serif;
+          box-shadow:0 26px 60px rgba(0,0,0,.6),
+                     0 0 0 1px rgba(255,255,255,.55) inset;
+          transform:translateY(34px) scale(.86);
+          opacity:0;
+          transition:transform .85s cubic-bezier(.22,1,.36,1), opacity .55s ease;
+          scrollbar-width:thin;
+        }
+        .letter-panel.open .letter-sheet{
+          transform:translateY(0) scale(1);
+          opacity:1;
+        }
+        .letter-sheet::-webkit-scrollbar{width:5px}
+        .letter-sheet::-webkit-scrollbar-track{background:transparent}
+        .letter-sheet::-webkit-scrollbar-thumb{
+          background:rgba(120,100,70,.28);
+          border-radius:3px;
+        }
+
+        .letter-date{
+          font-size:12px;
+          letter-spacing:.22em;
+          color:#a3927a;
+          margin-bottom:16px;
+        }
+        .letter-title{
+          font-size:19px;
+          font-weight:600;
+          letter-spacing:.16em;
+          color:#3a3129;
+          margin-bottom:22px;
+        }
+        .letter-body p{
+          font-size:15px;
+          line-height:2;
+          letter-spacing:.04em;
+          text-align:justify;
+          margin-bottom:15px;
+        }
+        .letter-body p:last-child{margin-bottom:0}
+        .letter-sign{
+          margin-top:26px;
+          text-align:right;
+          font-size:14.5px;
+          letter-spacing:.1em;
+          color:#6b5f4f;
+        }
+
+        /* 右箭头 */
+        .letter-next{
+          flex-shrink:0;
+          width:54px; height:54px;
+          display:grid; place-items:center;
+          border-radius:50%;
+          border:1px solid rgba(106,169,220,.55);
+          background:rgba(106,169,220,.14);
+          color:#a9d0ee;
+          cursor:pointer;
+          opacity:0;
+          transform:translateY(12px);
+          transition:opacity .5s ease, transform .5s ease,
+                     background .3s ease, border-color .3s ease, color .3s ease;
+          -webkit-tap-highlight-color:transparent;
+        }
+        .letter-panel.open .letter-next{
+          opacity:1;
+          transform:translateY(0);
+          transition-delay:.55s, .55s, 0s, 0s, 0s;
+        }
+        .letter-next:hover{
+          background:rgba(106,169,220,.32);
+          border-color:rgba(106,169,220,.9);
+          color:#fff;
+        }
+        .letter-next:active{transform:scale(.94)}
+        .letter-panel.open .letter-next svg{
+          animation:nudge 1.9s ease-in-out 1.4s infinite;
+        }
+        @keyframes nudge{
+          0%,100%{transform:translateX(0)}
+          50%{transform:translateX(4px)}
+        }
+
         /* ---------- Galgame 对话框 ---------- */
         .gal-dialog {
           position: absolute;
@@ -123,7 +362,7 @@
           transition: transform .6s cubic-bezier(.34,1.56,.64,1), opacity .4s ease;
           z-index: 10;
         }
-        body.step-3 .gal-dialog {
+        body.step-4 .gal-dialog {
           transform: translate(-50%, 0);
           opacity: 1;
           pointer-events: auto;
@@ -273,6 +512,10 @@
           .gal-body { gap: 14px; min-height: 60px; }
           .gal-text { font-size: 14.5px; }
           .gal-btn { padding: 8px 24px; font-size: 13.5px; }
+
+          .letter-sheet{ padding:28px 22px 32px; }
+          .letter-body p{ font-size:14.5px; line-height:1.95; }
+          .letter-next{ width:50px; height:50px; }
         }
     </style>
 </head>
@@ -288,7 +531,20 @@
             <circle class="check-circle" cx="32" cy="32" r="28"/>
             <path class="check-mark" d="M20 33 L28 41 L45 24"/>
         </svg>
-        <div class="title">验证通过</div>
+    </div>
+
+    <!-- ============ 信封 ============ -->
+    <div class="envelope-wrap" id="envelopeWrap">
+        <div class="envelope-float">
+            <button class="envelope" id="envelopeBtn" type="button" aria-label="拆开信封">
+                <span class="env-back"></span>
+                <span class="env-paper"></span>
+                <span class="env-pocket"></span>
+                <span class="env-flap"></span>
+                <span class="env-seal">✦</span>
+            </button>
+        </div>
+        <div class="env-hint">点击拆开</div>
     </div>
 
     <!-- Galgame 对话框 -->
@@ -310,6 +566,34 @@
     </div>
 </div>
 
+<!-- ============ 信纸 ============ -->
+<div class="letter-panel" id="letterPanel">
+    <div class="letter-sheet" id="letterSheet">
+        <div class="letter-date">2026.12.12</div>
+        <h2 class="letter-title">致 小渝：</h2>
+        <div class="letter-body">
+            <p>生日快乐。</p>
+            <p>刚认识你的时候，总觉得有很多心里话想跟你说；</p>
+            <p>时间久了，我们越来越理解彼此，很多话不说你也明白。</p>
+            <p>那些想表达的心意，或者规划，也早已在日常交流中吐露过。</p>
+            <p>感觉和你变得越来越熟悉了，真好。</p>
+            <p>咸俊羽！</p>
+            <p>不仅生日要快乐，希望你每一天都快乐！</p>
+            <p>喜欢你呀～</p>
+        </div>
+        <div class="letter-sign">—— 麦</div>
+    </div>
+
+    <button class="letter-next" id="letterNext" type="button" aria-label="继续">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none"
+             stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 12h13"/>
+            <path d="M13 6l6 6-6 6"/>
+        </svg>
+    </button>
+</div>
+
 <div class="reveal" id="reveal">
     <div class="reveal-inner">
         <div class="reveal-title">日记</div>
@@ -329,8 +613,16 @@
       const btnNo = $('btnNo');
       const btnYes = $('btnYes');
 
-      let opened = false;
+      const envelopeWrap = $('envelopeWrap');
+      const envelopeBtn  = $('envelopeBtn');
+      const letterPanel  = $('letterPanel');
+      const letterSheet  = $('letterSheet');
+      const letterNext   = $('letterNext');
+
+      let opened = false;          // 是否已经进入下一页
       let noCount = 0;
+      let envelopeOpened = false;  // 信封是否已拆开
+      let letterDone = false;      // 信是否已读完
 
       // 点击“不想”的递进文案
       const noTexts = [
@@ -366,8 +658,36 @@
 
       /* ---------- 时间线 ---------- */
       requestAnimationFrame(() => body.classList.add('step-1'));
-      setTimeout(() => body.classList.add('step-2'), 850);
-      setTimeout(() => body.classList.add('step-3'), 2250);
+      setTimeout(() => body.classList.add('step-2'), 900);
+      setTimeout(() => body.classList.add('step-3'), 2400);   // 信封出现
+
+      /* ---------- 拆开信封 ---------- */
+      function openEnvelope(){
+        if(envelopeOpened) return;
+        envelopeOpened = true;
+
+        envelopeBtn.classList.add('open');      // 封口翻开 + 信纸探出
+
+        setTimeout(() => {
+          envelopeWrap.classList.add('gone');   // 信封淡出
+          letterPanel.classList.add('open');    // 信纸展开
+          letterSheet.scrollTop = 0;
+        }, 560);
+      }
+      envelopeBtn.addEventListener('click', openEnvelope);
+
+      /* ---------- 读完信，进入对话 ---------- */
+      letterNext.addEventListener('click', () => {
+        if(letterDone) return;
+        letterDone = true;
+
+        letterPanel.classList.remove('open');   // 信纸淡出
+
+        setTimeout(() => {
+          letterPanel.style.display = 'none';
+          body.classList.add('step-4');         // 对话出现
+        }, 620);
+      });
 
       /* ---------- 文本切换动画 ---------- */
       function changeText(newText) {
@@ -382,9 +702,6 @@
       btnNo.addEventListener('click', () => {
         noCount++;
 
-        // 当到达最后一条文案，又点了 3 次时触发“哼”并隐藏按钮
-        // 索引 8 是最后一条，到达时的 noCount 是 8。
-        // 所以 noCount = 9, 10 是循环，noCount = 11 是第三次点击后的结果。
         if (noCount > 10) {
           changeText("哼");
           btnNo.classList.add('hidden');
